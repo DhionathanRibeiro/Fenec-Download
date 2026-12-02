@@ -28,7 +28,8 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
   subtitles: false,
   subtitleLangs: 'pt.*,en.*',
   sponsorblock: false,
-  clipboardWatch: true,
+  // No Linux/X11 a leitura síncrona da área de transferência pode travar o processo.
+  clipboardWatch: process.platform !== 'linux',
   notifications: true,
   rateLimit: '',
   fragments: 4,

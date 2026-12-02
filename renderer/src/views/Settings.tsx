@@ -4,11 +4,11 @@ import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
-import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { fenec, friendlyError, type Settings } from '../api'
 import { notify, PageHead, useApp } from '../App'
 import { Icon } from '../icons'
 import { ALL_HEIGHTS } from './Home'
+import { GlassSwitch } from '../GlassSwitch'
 
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
@@ -38,7 +38,7 @@ export function SettingsView() {
   const [engineBusy, setEngineBusy] = useState(false)
 
   const sw = (key: BoolKey) => (
-    <Switch key={`${key}-${dark}`} label="" checked={s[key]} onChange={(v) => save({ [key]: v })} color="#ff8a3d" theme={dark ? 'dark' : 'light'} />
+    <GlassSwitch label={key} checked={s[key]} onChange={(v) => save({ [key]: v })} dark={dark} />
   )
 
   const select = (key: keyof Settings, label: string, options: [string, string][]) => (
