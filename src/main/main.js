@@ -28,8 +28,7 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
   subtitles: false,
   subtitleLangs: 'pt.*,en.*',
   sponsorblock: false,
-  // No Linux/X11 a leitura síncrona da área de transferência pode travar o processo.
-  clipboardWatch: process.platform !== 'linux',
+  clipboardWatch: true,
   notifications: true,
   rateLimit: '',
   fragments: 4,
@@ -89,9 +88,18 @@ function send(channel, payload) {
 
 // ---------------------------------------------------------- área de transf.
 let lastClip = '';
-function checkClipboard() {
+// No Electron 44 clipboard.readText() pode devolver uma Promise; aceitamos os dois.
+async function readClipboard() {
+  try {
+    return String((await clipboard.readText()) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+async function checkClipboard() {
   if (!settings.data.clipboardWatch) return;
-  const text = clipboard.readText().trim();
+  const text = await readClipboard();
   if (text && text !== lastClip && /^https?:\/\/\S+$/i.test(text)) {
     lastClip = text;
     send('clipboard:url', text);
@@ -330,7 +338,7 @@ function registerIpc() {
     if (/^https?:/.test(url)) shell.openExternal(url);
   });
   ipcMain.handle('file:exists', (_e, target) => !!target && fs.existsSync(target));
-  ipcMain.handle('clipboard:read', () => clipboard.readText().trim());
+  ipcMain.handle('clipboard:read', () => readClipboard());
 
   ipcMain.handle('update:check', () => checkForUpdates(true));
   ipcMain.handle('update:install', () => {
