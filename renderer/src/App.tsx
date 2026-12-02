@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { GlassStyles } from '@/components/liquid-glass/glass-layer'
-import { GlassCard } from '@/components/liquid-glass/glass-card'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
@@ -250,16 +250,16 @@ export function App() {
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
         </header>
 
-        <nav aria-label="Navegação" className="fixed top-11 bottom-0 left-0 z-30 flex w-[88px] flex-col items-center pt-1 pb-4">
-          {/* Único vidro da tela: a barra de navegação, que flutua sobre o conteúdo. */}
-          <GlassCard className="flex h-full flex-col items-center gap-1 rounded-[24px] p-1.5">
+        <nav aria-label="Navegação" className="fixed top-11 bottom-0 left-0 z-30 flex w-[88px] flex-col items-center pt-2 pb-5">
+          {/* Navegação: botões de vidro soltos, sem barra por trás. */}
+          <div className="flex h-full flex-col items-center gap-2.5">
             {NAV.map((n) => (
               <NavButton key={n.view} icon={n.icon} label={n.label} active={view === n.view} onClick={() => setView(n.view)} badge={n.view === 'queue' ? active : 0} />
             ))}
             <div className="flex-1" />
             <NavButton icon={dark ? 'sun' : 'moon'} label={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} />
             <NavButton icon="settings" label="Ajustes" active={view === 'settings'} onClick={() => setView('settings')} />
-          </GlassCard>
+          </div>
         </nav>
 
         <main className="min-h-screen pt-11 pl-[88px]">
@@ -286,25 +286,29 @@ export function App() {
 }
 
 function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName; label: string; active?: boolean; onClick: () => void; badge?: number }) {
+  // Ativo: vidro tingido de laranja. Os demais: vidro claro.
   return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      aria-current={active ? 'page' : undefined}
-      className={`group relative grid size-10 place-items-center rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${
-        active ? 'bg-[var(--fill-2)] text-[var(--accent-text)]' : 'text-[var(--fg-2)] hover:bg-[var(--fill)] hover:text-[var(--fg)]'
-      }`}
-    >
-      <Icon name={icon} size={19} strokeWidth={active ? 2.1 : 1.75} />
+    <span className="group relative">
+      <GlassButton
+        key={active ? 'on' : 'off'}
+        material={active ? 'tinted' : 'clear'}
+        size="lg"
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+        onClick={onClick}
+        className={`w-12 !px-0 ${active ? 'bg-fenec text-white dark:text-fenec-ink' : ''}`}
+      >
+        <Icon name={icon} size={20} strokeWidth={active ? 2.1 : 1.75} className="shrink-0" />
+      </GlassButton>
       {badge > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-fenec px-1 text-[10px] font-semibold text-white tabular-nums">
+        <span className="pointer-events-none absolute -top-1 -right-1 z-10 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-fenec px-1 text-[10px] font-semibold text-white tabular-nums ring-2 ring-[var(--bg)]">
           {badge}
         </span>
       )}
-      <span className="pointer-events-none absolute left-[58px] z-30 -translate-x-1 rounded-lg bg-[var(--fg)] px-2.5 py-1 text-xs font-medium whitespace-nowrap text-[var(--bg)] opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
+      <span className="pointer-events-none absolute top-1/2 left-[60px] z-30 -translate-x-1 -translate-y-1/2 rounded-lg bg-[var(--fg)] px-2.5 py-1 text-xs font-medium whitespace-nowrap text-[var(--bg)] opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
         {label}
       </span>
-    </button>
+    </span>
   )
 }
 

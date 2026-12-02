@@ -7,6 +7,7 @@ import { memo, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
+import { Switch as LiquidSwitch } from '@/components/liquid-glass/controls/Switch'
 import { Icon, type IconName } from './icons'
 
 type Size = 'sm' | 'md' | 'lg'
@@ -70,7 +71,13 @@ export function Button({ kind = 'secondary', size = 'md', icon, children, classN
   )
 }
 
-export function IconButton({ icon, label, danger, ...rest }: { icon: IconName; label: string; danger?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconButton({ icon, label, danger, glass, ...rest }: { icon: IconName; label: string; danger?: boolean; glass?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (glass)
+    return (
+      <GlassButton size="sm" title={label} aria-label={label} onClick={rest.onClick as never} className={`w-8 !px-0 ${danger ? 'hover:!text-red-500' : ''}`}>
+        <Icon name={icon} size={16} className="shrink-0" />
+      </GlassButton>
+    )
   return (
     <button
       type="button"
@@ -111,20 +118,35 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+// A chave do Liquid Glass (a mesma do site), em laranja. Ela desenha num canvas WebGL;
+// sem WebGL2 (GPU bloqueada, drivers antigos) cai para uma chave em CSS no mesmo formato.
+const HAS_WEBGL2 = (() => {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2')
+  } catch {
+    return false
+  }
+})()
+
+export function Switch({ checked, onChange, label, description, dark }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; dark: boolean }) {
+  if (HAS_WEBGL2)
+    return <LiquidSwitch key={String(dark)} label={label} description={description} checked={checked} onChange={onChange} color="#ff8a3d" theme={dark ? 'dark' : 'light'} />
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-[24px] w-[42px] shrink-0 rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${checked ? 'bg-fenec' : 'bg-[var(--fill-2)]'}`}
-    >
-      <span
-        className={`absolute top-[2px] left-[2px] size-5 rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out ${checked ? 'translate-x-[18px]' : ''}`}
-      />
-    </button>
+    <label className="inline-flex cursor-pointer items-center gap-3">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative h-7 w-[50px] shrink-0 rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${checked ? 'bg-fenec' : 'bg-[var(--fill-2)]'}`}
+      >
+        <span className={`absolute top-[2px] left-[2px] h-6 w-[30px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.2)] transition-transform duration-200 ease-out ${checked ? 'translate-x-[16px]' : ''}`} />
+      </button>
+      <span className="flex flex-col">
+        <span className="text-[13px] font-medium text-neutral-900 dark:text-white">{label}</span>
+        {description && <span className="text-[12px] text-neutral-500">{description}</span>}
+      </span>
+    </label>
   )
 }
 
@@ -149,20 +171,21 @@ export function Select({ value, onChange, options, label }: { value: string; onC
   )
 }
 
-// Opção liga/desliga em cápsula (extras de um download).
+// Opção liga/desliga (extras de um download): vidro claro desligada, vidro laranja ligada.
 export function Toggle({ on, icon, label, onClick }: { on: boolean; icon: IconName; label: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <GlassButton
+      key={on ? 'on' : 'off'}
+      material={on ? 'tinted' : 'clear'}
+      size="sm"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-3 text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${
-        on ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]' : 'bg-[var(--fill)] text-[var(--fg-2)] hover:text-[var(--fg)]'
-      }`}
+      icon={<Icon name={on ? 'check' : icon} size={15} className="shrink-0" />}
+      iconPosition="start"
+      className={`!px-3.5 !text-[13px] !font-medium ${on ? 'bg-fenec text-white dark:text-fenec-ink' : ''}`}
     >
-      <Icon name={on ? 'check' : icon} size={15} />
       {label}
-    </button>
+    </GlassButton>
   )
 }
 

@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { fenec, type HistoryItem } from '../api'
 import { Empty, notify, PageHead, useApp } from '../App'
 import { dayGroup, fmtBytes, fmtDate } from '../format'
@@ -13,6 +14,8 @@ export function History() {
   const { history, setHistory, analyze } = useApp()
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<Filter>('all')
+  // O vidro das ações aparece só na linha sob o mouse: bonito e leve.
+  const [hover, setHover] = useState<string | null>(null)
   const items = useMemo(() => {
     const q = query.toLowerCase()
     return history.filter((h) => (mode === 'all' || h.mode === mode) && (!q || `${h.title} ${h.uploader} ${h.site}`.toLowerCase().includes(q)))
@@ -44,7 +47,7 @@ export function History() {
       ) : (
         <>
           <div className="mb-4 flex items-center gap-3">
-            <label className="flex h-8 flex-1 items-center gap-2 rounded-full bg-[var(--fill)] px-3 text-[var(--fg-3)] focus-within:ring-2 focus-within:ring-fenec/50">
+            <GlassCard className="flex h-10 flex-1 items-center gap-2 rounded-full px-3.5 text-[var(--fg-3)]">
               <Icon name="search" size={15} />
               <input
                 value={query}
@@ -52,11 +55,12 @@ export function History() {
                 placeholder="Buscar"
                 className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--fg)] outline-none placeholder:text-[var(--fg-3)]"
               />
-            </label>
+            </GlassCard>
             <Segmented<Filter>
               label="Filtrar"
               value={mode}
               onChange={setMode}
+              size="lg"
               options={[
                 { value: 'all', label: 'Tudo' },
                 { value: 'video', label: 'Vídeo' },
@@ -76,7 +80,11 @@ export function History() {
                 return (
                   <Fragment key={h.id}>
                     {header && <div className="px-2.5 pt-2.5 pb-1 text-[12px] font-semibold text-[var(--fg-3)]">{g}</div>}
-                    <div className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60">
+                    <div
+                      onMouseEnter={() => setHover(h.id)}
+                      onMouseLeave={() => setHover((x) => (x === h.id ? null : x))}
+                      className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60"
+                    >
                       <Thumb src={h.thumbnail} />
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <div className="truncate text-[13.5px] font-medium" title={h.title}>
@@ -95,11 +103,11 @@ export function History() {
                         </div>
                       </div>
                       <div className="flex gap-0.5 opacity-50 transition-opacity group-hover:opacity-100">
-                        {h.file && !h.isPlaylist && <IconButton icon="play" label="Abrir" onClick={() => open(h)} />}
-                        <IconButton icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(h.file || h.folder)} />
-                        <IconButton icon="retry" label="Baixar de novo" onClick={() => analyze(h.url)} />
-                        <IconButton icon="external" label="Abrir página original" onClick={() => fenec.external(h.url)} />
-                        <IconButton icon="trash" label="Remover do histórico" danger onClick={async () => setHistory(await fenec.removeHistory(h.id))} />
+                        {h.file && !h.isPlaylist && <IconButton glass={hover === h.id} icon="play" label="Abrir" onClick={() => open(h)} />}
+                        <IconButton glass={hover === h.id} icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(h.file || h.folder)} />
+                        <IconButton glass={hover === h.id} icon="retry" label="Baixar de novo" onClick={() => analyze(h.url)} />
+                        <IconButton glass={hover === h.id} icon="external" label="Abrir página original" onClick={() => fenec.external(h.url)} />
+                        <IconButton glass={hover === h.id} icon="trash" label="Remover do histórico" danger onClick={async () => setHistory(await fenec.removeHistory(h.id))} />
                       </div>
                     </div>
                   </Fragment>

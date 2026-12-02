@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 
 import { fenec, type Job } from '../api'
 import { Empty, PageHead, useApp } from '../App'
@@ -46,12 +46,17 @@ export const Thumb = memo(function Thumb({ src }: { src: string | null }) {
 
 // memo: durante um download só a linha que mudou é redesenhada.
 export const JobRow = memo(function JobRow({ job }: { job: Job }) {
+  const [hover, setHover] = useState(false)
   const p = job.progress
   const indeterminate = job.status === 'processing' || (job.status === 'downloading' && p?.percent == null)
   const showBar = ['downloading', 'processing', 'paused', 'queued'].includes(job.status)
 
   return (
-    <div className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60">
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60"
+    >
       <Thumb src={job.thumbnail} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="truncate text-[13.5px] font-medium" title={job.title}>
@@ -73,11 +78,11 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }) {
         )}
       </div>
       <div className="flex gap-0.5 opacity-50 transition-opacity group-hover:opacity-100">
-        {['downloading', 'queued'].includes(job.status) && <IconButton icon="pause" label="Pausar" onClick={() => fenec.pause(job.id)} />}
-        {job.status === 'paused' && <IconButton icon="play" label="Continuar" onClick={() => fenec.resume(job.id)} />}
-        {job.status === 'error' && <IconButton icon="retry" label="Tentar de novo" onClick={() => fenec.resume(job.id)} />}
-        {job.status === 'done' && <IconButton icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(job.files?.[job.files.length - 1])} />}
-        <IconButton icon="x" label="Remover" danger onClick={() => fenec.remove(job.id)} />
+        {['downloading', 'queued'].includes(job.status) && <IconButton glass={hover} icon="pause" label="Pausar" onClick={() => fenec.pause(job.id)} />}
+        {job.status === 'paused' && <IconButton glass={hover} icon="play" label="Continuar" onClick={() => fenec.resume(job.id)} />}
+        {job.status === 'error' && <IconButton glass={hover} icon="retry" label="Tentar de novo" onClick={() => fenec.resume(job.id)} />}
+        {job.status === 'done' && <IconButton glass={hover} icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(job.files?.[job.files.length - 1])} />}
+        <IconButton glass={hover} icon="x" label="Remover" danger onClick={() => fenec.remove(job.id)} />
       </div>
     </div>
   )

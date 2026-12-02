@@ -29,10 +29,14 @@ function Row({ title, desc, children }: { title: string; desc?: ReactNode; child
 }
 
 export function SettingsView() {
-  const { settings: s, save, version, ytdlpVersion, setYtdlpVersion, ensureEngine, update, setUpdate } = useApp()
+  const { settings: s, save, dark, version, ytdlpVersion, setYtdlpVersion, ensureEngine, update, setUpdate } = useApp()
   const [engineBusy, setEngineBusy] = useState(false)
 
-  const sw = (key: BoolKey, label: string) => <Switch label={label} checked={s[key]} onChange={(v) => save({ [key]: v })} />
+  const sw = (key: BoolKey, label: string, description: string) => (
+    <div className="px-4 py-3">
+      <Switch label={label} description={description} checked={s[key]} onChange={(v) => save({ [key]: v })} dark={dark} />
+    </div>
+  )
   const select = (key: keyof Settings, label: string, options: [string, string][]) => (
     <Select label={label} value={String(s[key])} onChange={(v) => save({ [key]: v } as Partial<Settings>)} options={options} />
   )
@@ -89,12 +93,8 @@ export function SettingsView() {
             ]}
           />
         </Row>
-        <Row title="Detectar links copiados" desc="Sugere baixar ao copiar um link e voltar ao app.">
-          {sw('clipboardWatch', 'Detectar links copiados')}
-        </Row>
-        <Row title="Notificações" desc="Avisa quando um download termina em segundo plano.">
-          {sw('notifications', 'Notificações')}
-        </Row>
+        {sw('clipboardWatch', 'Detectar links copiados', 'Sugere baixar ao copiar um link e voltar ao app.')}
+        {sw('notifications', 'Notificações', 'Avisa quando um download termina em segundo plano.')}
       </Group>
 
       <Group title="Padrões de download">
@@ -102,15 +102,9 @@ export function SettingsView() {
         <Row title="Qualidade de vídeo">{select('videoQuality', 'Qualidade', [['best', 'Máxima'], ...ALL_HEIGHTS.map((h): [string, string] => [String(h), `${h}p`])])}</Row>
         <Row title="Formato de vídeo">{select('videoFormat', 'Formato de vídeo', ['mp4', 'mkv', 'webm'].map((f): [string, string] => [f, f.toUpperCase()]))}</Row>
         <Row title="Formato de áudio">{select('audioFormat', 'Formato de áudio', ['mp3', 'm4a', 'opus', 'flac', 'wav'].map((f): [string, string] => [f, f.toUpperCase()]))}</Row>
-        <Row title="Capa e metadados" desc="Miniatura, título e artista no arquivo.">
-          {sw('embedThumbnail', 'Capa e metadados')}
-        </Row>
-        <Row title="Legendas" desc="Português e inglês, quando houver.">
-          {sw('subtitles', 'Legendas')}
-        </Row>
-        <Row title="Pular patrocínios" desc="Remove trechos patrocinados (SponsorBlock).">
-          {sw('sponsorblock', 'Pular patrocínios')}
-        </Row>
+        {sw('embedThumbnail', 'Capa e metadados', 'Miniatura, título e artista no arquivo.')}
+        {sw('subtitles', 'Legendas', 'Português e inglês, quando houver.')}
+        {sw('sponsorblock', 'Pular patrocínios', 'Remove trechos patrocinados (SponsorBlock).')}
       </Group>
 
       <Group title="Desempenho">
@@ -146,9 +140,7 @@ export function SettingsView() {
             {engineBusy ? 'Atualizando…' : 'Atualizar'}
           </Button>
         </Row>
-        <Row title="Atualizações automáticas" desc="Instala novas versões do Fenec pelo GitHub.">
-          {sw('autoUpdate', 'Atualizações automáticas')}
-        </Row>
+        {sw('autoUpdate', 'Atualizações automáticas', 'Instala novas versões do Fenec pelo GitHub.')}
       </Group>
 
       <Group title="Sobre">
