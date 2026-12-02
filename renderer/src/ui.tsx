@@ -3,9 +3,11 @@
 // - o conteúdo usa superfícies sólidas agrupadas, como os Ajustes do macOS (vidro sobre vidro, não);
 // - um único estilo por tipo de controle, sempre em cápsula, com um só destaque (laranja)
 //   reservado à ação principal da tela e aos estados ligados.
-import { memo, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { memo, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { Select as SdkSelect, SelectContent, SelectItem, SelectLabel, SelectList, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 
 import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from '@/components/liquid-glass/glass-popup'
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { Switch as LiquidSwitch } from '@/components/liquid-glass/controls/Switch'
 import { Icon, type IconName } from './icons'
@@ -150,24 +152,43 @@ export function Switch({ checked, onChange, label, description, dark }: { checke
   )
 }
 
-// Botão de menu (popup button): cápsula de vidro com o menu nativo do sistema por cima,
-// leve e acessível (teclado, leitor de tela, rolagem de listas longas).
+// Menu de opções: o mesmo Select do Liquid Glass (o do site). A lista nasce do próprio botão
+// como uma gota de vidro, se estica por um "pescoço" que afina e se solta, e fecha com o
+// movimento ao contrário. Teclado, busca por digitação e leitor de tela vêm do UI SDK.
 export function Select({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: [string, string][]; label: string }) {
-  const current = options.find(([v]) => v === value)?.[1] ?? ''
+  const popup = useGlassPopup({ matchWidth: true })
   return (
-    <GlassButton asChild pull={false} size="sm" className="!h-8 min-w-[148px] !justify-between !gap-3 !pr-3 !pl-3.5 !text-[13px] !font-medium">
-      <label>
-        <span className="pointer-events-none">{current}</span>
-        <Icon name="chevronDown" size={14} className="pointer-events-none opacity-60" />
-        <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 z-10 cursor-pointer opacity-0">
-          {options.map(([v, l]) => (
-            <option key={v} value={v}>
+    <SdkSelect value={value} onValueChange={(next: unknown) => next != null && onChange(String(next))}>
+      <SelectLabel className="sr-only">{label}</SelectLabel>
+      <SelectTrigger
+        data-glass-host=""
+        className="flex h-9 min-w-[160px] cursor-pointer items-center justify-between gap-3 rounded-full border border-black/10 bg-white/60 pr-3 pl-4 text-[13.5px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-fenec/60 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+      >
+        <GlassPopupAnchor popup={popup} />
+        <SelectValue />
+        <Icon name="chevronDown" size={14} className="shrink-0 opacity-60" />
+      </SelectTrigger>
+      <SelectContent
+        data-glass-popup=""
+        data-glass-skip=""
+        sideOffset={10}
+        className="z-50 min-w-(--anchor-width) rounded-3xl p-1.5 text-[13.5px] text-neutral-900 outline-none dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+      >
+        <GlassPopupSurface popup={popup} />
+        <SelectList className="max-h-72 overflow-y-auto rounded-[18px] outline-none">
+          {options.map(([v, l], i) => (
+            <SelectItem
+              key={v}
+              value={v}
+              style={{ '--glass-i': i } as CSSProperties}
+              className="relative flex h-9 cursor-pointer items-center rounded-2xl px-3 font-medium outline-none select-none data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
+            >
               {l}
-            </option>
+            </SelectItem>
           ))}
-        </select>
-      </label>
-    </GlassButton>
+        </SelectList>
+      </SelectContent>
+    </SdkSelect>
   )
 }
 
