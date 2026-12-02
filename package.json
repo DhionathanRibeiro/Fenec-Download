@@ -28,8 +28,7 @@
     "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "three": "^0.185.1"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

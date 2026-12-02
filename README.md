@@ -24,7 +24,7 @@
 
 <p align="center">
   <img src="docs/download.png" width="49%" alt="Opções de download" />
-  <img src="docs/historico.png" width="49%" alt="Histórico" />
+  <img src="docs/historico.png" width="49%" alt="Ajustes" />
 </p>
 
 ## Instalação

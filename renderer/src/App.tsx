@@ -5,6 +5,8 @@ import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
+import { ProgressBar } from './ui'
+export { ProgressBar }
 import { Home } from './views/Home'
 import { Queue } from './views/Queue'
 import { History } from './views/History'
@@ -240,21 +242,20 @@ export function App() {
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
         </header>
 
-        <nav aria-label="Navegação" className="flex flex-col items-center pt-2 pb-4">
-          <GlassCard className="flex flex-col items-center gap-1 rounded-[26px] p-1.5">
+        <nav aria-label="Navegação" className="flex flex-col items-center pt-1 pb-4">
+          {/* Único vidro da tela: a barra de navegação, que flutua sobre o conteúdo. */}
+          <GlassCard className="flex h-full flex-col items-center gap-1 rounded-[24px] p-1.5">
             {NAV.map((n) => (
               <NavButton key={n.view} icon={n.icon} label={n.label} active={view === n.view} onClick={() => setView(n.view)} badge={n.view === 'queue' ? active : 0} />
             ))}
-          </GlassCard>
-          <div className="flex-1" />
-          <GlassCard className="flex flex-col items-center gap-1 rounded-[26px] p-1.5">
+            <div className="flex-1" />
             <NavButton icon={dark ? 'sun' : 'moon'} label={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} />
             <NavButton icon="settings" label="Ajustes" active={view === 'settings'} onClick={() => setView('settings')} />
           </GlassCard>
         </nav>
 
         <main className="relative min-h-0 overflow-hidden">
-          <div key={view} className="rise absolute inset-0 overflow-y-auto px-10 pt-6 pb-16">
+          <div key={view} className="fade absolute inset-0 overflow-y-auto px-10 pt-4 pb-16">
             {view === 'home' && <Home />}
             {view === 'queue' && <Queue />}
             {view === 'history' && <History />}
@@ -263,7 +264,7 @@ export function App() {
         </main>
       </div>
 
-      <GlassToaster toaster={notify} side="bottom" align="end" title="Avisos" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
+      <GlassToaster toaster={notify} gather={false} side="bottom" align="end" title="Avisos" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
 
       {setup.show && !installed && <Setup progress={setup.progress} error={setup.error} retry={() => ensureEngine().catch(() => {})} />}
 
@@ -282,13 +283,13 @@ function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName
       onClick={onClick}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className={`group relative grid size-11 place-items-center rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec ${
-        active ? 'bg-fenec text-fenec-ink shadow-[0_6px_18px_-6px_var(--color-fenec)]' : 'text-[var(--fg-2)] hover:bg-black/5 hover:text-[var(--fg)] dark:hover:bg-white/10'
+      className={`group relative grid size-10 place-items-center rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${
+        active ? 'bg-[var(--fill-2)] text-[var(--accent-text)]' : 'text-[var(--fg-2)] hover:bg-[var(--fill)] hover:text-[var(--fg)]'
       }`}
     >
-      <Icon name={icon} size={20} />
+      <Icon name={icon} size={19} strokeWidth={active ? 2.1 : 1.75} />
       {badge > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-fenec px-1 text-[10px] font-bold text-fenec-ink ring-2 ring-[var(--bg)]">
+        <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-fenec px-1 text-[10px] font-semibold text-white tabular-nums">
           {badge}
         </span>
       )}
@@ -299,21 +300,14 @@ function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName
   )
 }
 
-// Fundo ambiente: manchas de cor reais no DOM, para o vidro ter o que refratar.
+// Fundo: um brilho estático e suave, só para o vidro da barra lateral ter cor por trás.
+// Sem animação: tudo o que se move atrás do vidro obriga a redesenhá-lo.
 function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--bg)]">
       <div
-        className="absolute -top-[20%] -left-[10%] size-[70vmax] rounded-full opacity-70 dark:opacity-45"
-        style={{ background: 'radial-gradient(closest-side, rgba(255,138,61,0.55), rgba(255,138,61,0) 70%)', animation: 'drift 22s ease-in-out infinite' }}
-      />
-      <div
-        className="absolute -right-[15%] -bottom-[25%] size-[65vmax] rounded-full opacity-60 dark:opacity-35"
-        style={{ background: 'radial-gradient(closest-side, rgba(255,186,107,0.5), rgba(255,186,107,0) 70%)', animation: 'drift 28s ease-in-out infinite reverse' }}
-      />
-      <div
-        className="absolute top-[30%] left-[45%] size-[40vmax] rounded-full opacity-40 dark:opacity-25"
-        style={{ background: 'radial-gradient(closest-side, rgba(233,84,32,0.45), rgba(233,84,32,0) 70%)', animation: 'drift 34s ease-in-out infinite' }}
+        className="absolute -top-[30%] -left-[20%] size-[60vmax] rounded-full opacity-60 dark:opacity-40"
+        style={{ background: 'radial-gradient(closest-side, rgba(255,138,61,0.35), rgba(255,138,61,0) 72%)' }}
       />
     </div>
   )
@@ -334,17 +328,6 @@ function Setup({ progress, error, retry }: { progress: number; error: string | n
           <ProgressBar value={progress * 100} />
         )}
       </div>
-    </div>
-  )
-}
-
-export function ProgressBar({ value, indeterminate }: { value?: number | null; indeterminate?: boolean }) {
-  return (
-    <div className="h-1 overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
-      <div
-        className="h-full rounded-full bg-gradient-to-r from-fenec to-fenec-2 transition-[width] duration-300 ease-linear"
-        style={indeterminate ? { width: '35%', animation: 'indeterminate 1.1s cubic-bezier(.2,.8,.2,1) infinite' } : { width: `${Math.max(0, Math.min(100, value ?? 0))}%` }}
-      />
     </div>
   )
 }

@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { GlassButton } from '@/components/liquid-glass/glass-button'
-import { GlassCard } from '@/components/liquid-glass/glass-card'
-import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { fenec, type MediaInfo, type Mode } from '../api'
 import { notify, useApp } from '../App'
 import { fmtDuration, qualityBadge } from '../format'
-import { Icon, type IconName } from '../icons'
+import { Icon } from '../icons'
+import { Button, IconButton, Segmented, SectionTitle, Surface, Toggle } from '../ui'
 import { JobRow } from './Queue'
 
 const SITES = ['YouTube', 'Instagram', 'TikTok', 'X', 'Vimeo', 'SoundCloud', 'Twitch', 'Reddit', '+1.800']
 const VIDEO_FORMATS = ['mp4', 'mkv', 'webm']
 const AUDIO_FORMATS = ['mp3', 'm4a', 'opus', 'flac', 'wav']
 export const ALL_HEIGHTS = [2160, 1440, 1080, 720, 480, 360]
-const LENS = 'bg-fenec dark:bg-fenec'
 
 type Opts = {
   mode: Mode
@@ -30,7 +27,7 @@ type Opts = {
 }
 
 export function Home() {
-  const { home, analyze, queue } = useApp()
+  const { home, analyze, queue, go } = useApp()
   const [text, setText] = useState(home.url)
   const input = useRef<HTMLInputElement>(null)
   const busy = home.loading || !!home.info || !!home.error
@@ -41,15 +38,15 @@ export function Home() {
   const active = queue.filter((j) => j.status !== 'done').slice(0, 3)
 
   return (
-    <div className="mx-auto max-w-[760px]">
-      <div className={`text-center transition-[padding] duration-500 ease-out ${busy ? 'pt-1 pb-5' : 'pt-[8vh] pb-8'}`}>
+    <div className="mx-auto max-w-[720px]">
+      <div className={`text-center ${busy ? 'pt-2 pb-4' : 'pt-[9vh] pb-7'}`}>
         {!busy && (
           <div className="rise">
-            <img src="assets/logo.svg" alt="" className="mx-auto mb-5 size-16 drop-shadow-[0_10px_30px_rgba(255,138,61,0.25)]" />
-            <h1 className="mb-2 text-[34px] leading-tight font-bold tracking-[-0.035em]">
-              Cole o link. <span className="bg-gradient-to-b from-fenec-2 to-fenec bg-clip-text text-transparent">O Fenec busca.</span>
+            <img src="assets/logo.svg" alt="" className="mx-auto mb-5 size-14" />
+            <h1 className="mb-2 text-[30px] leading-tight font-semibold tracking-[-0.03em]">
+              Cole o link. <span className="text-fenec">O Fenec busca.</span>
             </h1>
-            <p className="mb-8 text-[15px] text-[var(--fg-3)]">Vídeos e músicas de mais de mil sites, na qualidade que você escolher.</p>
+            <p className="mb-7 text-[15px] text-[var(--fg-3)]">Vídeos e músicas de mais de mil sites, na qualidade que você escolher.</p>
           </div>
         )}
 
@@ -58,43 +55,51 @@ export function Home() {
             e.preventDefault()
             analyze(text)
           }}
+          className="flex h-12 items-center gap-2 rounded-full bg-[var(--surface)] pr-1.5 pl-4 text-left shadow-[0_0_0_0.5px_var(--line),0_2px_8px_rgba(0,0,0,0.05)] transition-shadow focus-within:shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_var(--color-fenec)]"
         >
-          <GlassCard className="flex h-16 items-center gap-2 rounded-[22px] pr-2 pl-5 text-left">
-            <Icon name="link" size={20} className="shrink-0 text-[var(--fg-3)]" />
-            <input
-              ref={input}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onPaste={(e) => {
-                const pasted = e.clipboardData.getData('text').trim()
-                if (pasted) setTimeout(() => analyze(pasted), 0)
-              }}
-              spellCheck={false}
-              placeholder="https://…"
-              aria-label="Link do vídeo ou música"
-              className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--fg-3)]"
-            />
-            <GlassButton
+          <Icon name="link" size={18} className="shrink-0 text-[var(--fg-3)]" />
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text').trim()
+              if (pasted) setTimeout(() => analyze(pasted), 0)
+            }}
+            spellCheck={false}
+            placeholder="Cole aqui o link do vídeo ou música"
+            aria-label="Link do vídeo ou música"
+            className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-[var(--fg-3)]"
+          />
+          {text ? (
+            <IconButton icon="x" label="Limpar" onClick={() => setText('')} />
+          ) : (
+            <Button
+              kind="plain"
               size="sm"
-              icon={<Icon name="clipboard" />}
-              iconPosition="start"
+              icon="clipboard"
               onClick={async () => {
                 const t = await fenec.readClipboard()
                 if (t) analyze(t)
               }}
             >
               Colar
-            </GlassButton>
-            <GlassButton type="submit" material="tinted" size="lg" aria-label="Analisar" disabled={!text.trim()} className="w-12 !px-0 bg-fenec text-fenec-ink">
-              <Icon name="arrowRight" size={20} />
-            </GlassButton>
-          </GlassCard>
+            </Button>
+          )}
+          <button
+            type="submit"
+            aria-label="Analisar"
+            disabled={!text.trim()}
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-fenec text-white transition-[filter,opacity,transform] outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fenec/60 active:scale-95 disabled:opacity-30 dark:text-fenec-ink"
+          >
+            <Icon name="arrowRight" size={18} strokeWidth={2.2} />
+          </button>
         </form>
 
         {!busy && (
           <div className="rise mt-5 flex flex-wrap justify-center gap-1.5">
             {SITES.map((s) => (
-              <span key={s} className="rounded-full border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--fg-3)]">
+              <span key={s} className="rounded-full bg-[var(--fill)] px-2.5 py-1 text-xs text-[var(--fg-2)]">
                 {s}
               </span>
             ))}
@@ -108,80 +113,60 @@ export function Home() {
 
       {active.length > 0 && (
         <section className="mt-8">
-          <SectionLabel label="Em andamento" />
-          <GlassCard className="rounded-[22px] p-1.5">
+          <SectionTitle
+            action={
+              <Button kind="plain" size="sm" onClick={() => go('queue')}>
+                Ver tudo
+              </Button>
+            }
+          >
+            Em andamento
+          </SectionTitle>
+          <Surface className="p-1">
             {active.map((j) => (
               <JobRow key={j.id} job={j} />
             ))}
-          </GlassCard>
+          </Surface>
         </section>
       )}
     </div>
   )
 }
 
-function SectionLabel({ label }: { label: string }) {
-  const { go } = useApp()
-  return (
-    <div className="mb-2.5 flex items-center justify-between px-1 text-xs font-semibold tracking-[0.06em] text-[var(--fg-3)] uppercase">
-      {label}
-      <button onClick={() => go('queue')} className="text-[12.5px] font-medium tracking-normal normal-case hover:text-[var(--accent-text)]">
-        Ver tudo
-      </button>
-    </div>
-  )
-}
-
 function Skeleton() {
   return (
-    <GlassCard className="flex gap-5 rounded-[24px] p-5">
-      <div className="sk aspect-video w-[200px] shrink-0 rounded-[14px]" />
+    <Surface className="flex gap-4 p-4">
+      <div className="sk aspect-video w-[200px] shrink-0 rounded-xl" />
       <div className="grid flex-1 content-center gap-2.5">
-        <div className="sk h-[18px] w-[85%]" />
-        <div className="sk h-[18px] w-[55%]" />
+        <div className="sk h-4 w-[85%]" />
+        <div className="sk h-4 w-[55%]" />
         <div className="sk mt-1.5 h-3 w-[30%]" />
       </div>
-    </GlassCard>
+    </Surface>
   )
 }
 
 function ErrorCard({ message, retry }: { message: string; retry: () => void }) {
   return (
-    <GlassCard className="rise flex items-start gap-3 rounded-[22px] p-5">
+    <Surface className="rise flex items-start gap-3 p-4">
       <Icon name="alert" size={20} className="mt-0.5 shrink-0 text-red-500" />
       <div className="flex-1">
         <b className="font-semibold">Não foi possível ler esse link</b>
         <p className="mt-0.5 text-[13px] break-words text-[var(--fg-2)] select-text">{message}</p>
       </div>
-      <GlassButton size="sm" icon={<Icon name="retry" />} iconPosition="start" onClick={retry}>
+      <Button icon="retry" onClick={retry}>
         Tentar de novo
-      </GlassButton>
-    </GlassCard>
+      </Button>
+    </Surface>
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
-      <div className="mb-2 text-[11px] font-semibold tracking-[0.08em] text-[var(--fg-3)] uppercase">{label}</div>
+    <div className="flex items-center justify-between gap-6 px-4 py-3">
+      <span className="text-[13.5px] text-[var(--fg-2)]">{label}</span>
       {children}
     </div>
-  )
-}
-
-function Toggle({ on, icon, label, onClick }: { on: boolean; icon: IconName; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      className={`inline-flex h-9 items-center gap-2 rounded-full pr-3.5 pl-3 text-[13px] font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec ${
-        on ? 'bg-[var(--fg)] text-[var(--bg)]' : 'bg-black/[0.05] text-[var(--fg-2)] hover:text-[var(--fg)] dark:bg-white/[0.08]'
-      }`}
-    >
-      <Icon name={on ? 'check' : icon} size={15} />
-      {label}
-    </button>
   )
 }
 
@@ -240,123 +225,104 @@ function MediaCard({ info }: { info: MediaInfo }) {
   }
 
   return (
-    <GlassCard className="rise overflow-hidden rounded-[26px]">
-      <div className="flex gap-5 p-5">
-        <div className="relative aspect-video w-[220px] shrink-0 overflow-hidden rounded-[16px] bg-black/10 dark:bg-white/5">
+    <div className="rise grid gap-3">
+      <Surface className="flex gap-4 p-4">
+        <div className="relative aspect-video w-[200px] shrink-0 overflow-hidden rounded-xl bg-[var(--fill)]">
           {info.thumbnail && <img src={info.thumbnail} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}
           {tag && <span className="absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">{tag}</span>}
         </div>
-        <div className="flex min-w-0 flex-col justify-center gap-1.5">
-          <h2 className="line-clamp-2 text-[17px] font-semibold tracking-[-0.01em] select-text">{info.title}</h2>
-          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-[var(--fg-3)]">
-            {[info.uploader, info.site, info.isPlaylist ? 'Playlist' : ''].filter(Boolean).join(' · ')}
-          </div>
+        <div className="flex min-w-0 flex-col justify-center gap-1">
+          <h2 className="line-clamp-2 text-[16px] font-semibold tracking-[-0.01em] select-text">{info.title}</h2>
+          <div className="text-[13px] text-[var(--fg-3)]">{[info.uploader, info.site, info.isPlaylist ? 'Playlist' : ''].filter(Boolean).join(' · ')}</div>
         </div>
-      </div>
+      </Surface>
 
-      <div className="grid gap-5 px-5 pb-5">
-        <div className="flex flex-wrap gap-x-8 gap-y-5">
-          <Field label="Tipo">
-            <GlassTabs<Mode>
-              aria-label="Tipo"
-              size="lg"
-              value={o.mode}
-              onValueChange={(mode) => set({ mode })}
-              highlightClassName={LENS}
-              options={[
-                { value: 'video', label: 'Vídeo', icon: <Icon name="film" /> },
-                { value: 'audio', label: 'Áudio', icon: <Icon name="music" /> },
-              ]}
-            />
-          </Field>
-          <Field label="Formato">
-            <GlassTabs<string>
-              key={o.mode}
-              aria-label="Formato"
-              size="lg"
-              value={isAudio ? o.audioFormat : o.videoFormat}
-              onValueChange={(f) => set(isAudio ? { audioFormat: f } : { videoFormat: f })}
-              highlightClassName={LENS}
-              options={(isAudio ? AUDIO_FORMATS : VIDEO_FORMATS).map((f) => ({ value: f, label: f.toUpperCase() }))}
-            />
-          </Field>
-        </div>
-
+      <Surface className="divide-y divide-[var(--line)]">
+        <Field label="Tipo">
+          <Segmented<Mode>
+            label="Tipo"
+            value={o.mode}
+            onChange={(mode) => set({ mode })}
+            options={[
+              { value: 'video', label: 'Vídeo', icon: 'film' },
+              { value: 'audio', label: 'Áudio', icon: 'music' },
+            ]}
+          />
+        </Field>
+        <Field label="Formato">
+          <Segmented<string>
+            label="Formato"
+            value={isAudio ? o.audioFormat : o.videoFormat}
+            onChange={(f) => set(isAudio ? { audioFormat: f } : { videoFormat: f })}
+            options={(isAudio ? AUDIO_FORMATS : VIDEO_FORMATS).map((f) => ({ value: f, label: f.toUpperCase() }))}
+          />
+        </Field>
         {!isAudio && (
           <Field label="Qualidade">
-            <GlassTabs<string>
-              aria-label="Qualidade"
-              size="lg"
+            <Segmented<string>
+              label="Qualidade"
               value={o.quality}
-              onValueChange={(quality) => set({ quality })}
-              highlightClassName={LENS}
+              onChange={(quality) => set({ quality })}
               options={[
                 { value: 'best', label: 'Máxima' },
-                ...heights.map((h) => {
-                  const b = qualityBadge(h)
-                  return { value: String(h), label: b ? `${h}p · ${b}` : `${h}p` }
-                }),
+                ...heights.map((h) => ({ value: String(h), label: qualityBadge(h) && h >= 1440 ? qualityBadge(h) : `${h}p` })),
               ]}
             />
           </Field>
         )}
-
-        <Field label="Extras">
-          <div className="flex flex-wrap gap-2">
-            <Toggle on={o.embedThumbnail} icon="image" label="Capa e metadados" onClick={() => set({ embedThumbnail: !o.embedThumbnail })} />
-            {!isAudio && <Toggle on={o.subtitles} icon="captions" label="Legendas" onClick={() => set({ subtitles: !o.subtitles })} />}
-            <Toggle on={o.sponsorblock} icon="zap" label="Pular patrocínios" onClick={() => set({ sponsorblock: !o.sponsorblock })} />
-            {!info.isPlaylist && <Toggle on={o.trim} icon="scissors" label="Cortar trecho" onClick={() => set({ trim: !o.trim })} />}
-          </div>
-        </Field>
-
+        <div className="flex flex-wrap gap-2 px-4 py-3">
+          <Toggle on={o.embedThumbnail} icon="image" label="Capa e metadados" onClick={() => set({ embedThumbnail: !o.embedThumbnail })} />
+          {!isAudio && <Toggle on={o.subtitles} icon="captions" label="Legendas" onClick={() => set({ subtitles: !o.subtitles })} />}
+          <Toggle on={o.sponsorblock} icon="zap" label="Pular patrocínios" onClick={() => set({ sponsorblock: !o.sponsorblock })} />
+          {!info.isPlaylist && <Toggle on={o.trim} icon="scissors" label="Cortar trecho" onClick={() => set({ trim: !o.trim })} />}
+        </div>
         {o.trim && !info.isPlaylist && (
-          <div className="rise flex items-center gap-2.5 text-[13px] text-[var(--fg-3)]">
-            De
+          <div className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-[var(--fg-2)]">
+            Baixar de
             <TimeInput value={o.trimStart} placeholder="0:00" onChange={(trimStart) => set({ trimStart })} />
             até
             <TimeInput value={o.trimEnd} placeholder={fmtDuration(info.duration) || 'fim'} onChange={(trimEnd) => set({ trimEnd })} />
           </div>
         )}
-
         {info.isPlaylist && (
-          <Field label="Itens da playlist">
+          <div className="px-4 py-3">
             <input
               value={o.items}
               onChange={(e) => set({ items: e.target.value.trim() })}
-              placeholder="Todos (ex.: 1-5,8)"
-              className="mb-2.5 h-10 w-60 rounded-full border border-[var(--line)] bg-transparent px-4 outline-none focus:border-fenec"
+              placeholder="Itens: todos (ex.: 1-5,8)"
+              className="mb-2.5 h-8 w-60 rounded-full bg-[var(--fill)] px-3.5 text-[13px] outline-none focus:ring-2 focus:ring-fenec/50"
             />
-            <div className="max-h-44 overflow-y-auto rounded-2xl border border-[var(--line)]">
+            <div className="max-h-44 overflow-y-auto rounded-xl bg-[var(--fill)]/50">
               {info.entries.map((e) => (
-                <div key={e.index} className="flex gap-3 border-b border-[var(--line)] px-3.5 py-2 text-[13px] text-[var(--fg-2)] last:border-0">
+                <div key={e.index} className="flex gap-3 px-3 py-1.5 text-[13px] text-[var(--fg-2)]">
                   <b className="w-6 font-medium text-[var(--fg-3)] tabular-nums">{e.index}</b>
                   <span className="min-w-0 flex-1 truncate">{e.title}</span>
                   <span className="text-[var(--fg-3)] tabular-nums">{fmtDuration(e.duration)}</span>
                 </div>
               ))}
             </div>
-          </Field>
+          </div>
         )}
-      </div>
+      </Surface>
 
-      <footer className="flex items-center justify-between gap-3 border-t border-[var(--line)] px-5 py-3.5">
-        <button
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <Button
+          kind="plain"
+          icon="folder"
+          title="Alterar pasta de destino"
+          className="max-w-[60%] !justify-start"
           onClick={async () => {
             const f = await fenec.pickFolder()
             if (f) await save({ folder: f })
           }}
-          title="Alterar pasta de destino"
-          className="-ml-2.5 flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-[13px] text-[var(--fg-2)] hover:bg-black/5 hover:text-[var(--fg)] dark:hover:bg-white/10"
         >
-          <Icon name="folder" size={16} className="shrink-0" />
           <span className="truncate [direction:rtl]">{settings.folder}</span>
-        </button>
-        <GlassButton material="tinted" size="lg" icon={<Icon name="download" />} iconPosition="start" onClick={download} className="bg-fenec text-fenec-ink">
+        </Button>
+        <Button kind="prominent" size="lg" icon="download" onClick={download}>
           {info.isPlaylist ? 'Baixar playlist' : 'Baixar'}
-        </GlassButton>
-      </footer>
-    </GlassCard>
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -366,7 +332,7 @@ function TimeInput({ value, placeholder, onChange }: { value: string; placeholde
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value.trim())}
-      className={`h-9 w-24 rounded-full border bg-transparent text-center font-mono text-[13px] outline-none focus:border-fenec ${validTime(value) ? 'border-[var(--line)]' : 'border-red-500'}`}
+      className={`h-8 w-24 rounded-full bg-[var(--fill)] text-center font-mono text-[13px] outline-none focus:ring-2 ${validTime(value) ? 'focus:ring-fenec/50' : 'ring-2 ring-red-500'}`}
     />
   )
 }

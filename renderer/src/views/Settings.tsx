@@ -1,32 +1,27 @@
 import { useState, type ReactNode } from 'react'
 
-import { GlassButton } from '@/components/liquid-glass/glass-button'
-import { GlassCard } from '@/components/liquid-glass/glass-card'
-import { GlassSelect } from '@/components/liquid-glass/glass-select'
-import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { fenec, friendlyError, type Settings } from '../api'
 import { notify, PageHead, useApp } from '../App'
-import { Icon } from '../icons'
+import { Button, Segmented, Select, Surface, Switch } from '../ui'
 import { ALL_HEIGHTS } from './Home'
-import { GlassSwitch } from '../GlassSwitch'
 
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mb-7">
-      <h2 className="mb-2.5 ml-1 text-[11px] font-semibold tracking-[0.08em] text-[var(--fg-3)] uppercase">{title}</h2>
-      <GlassCard className="rounded-[24px] [&>div+div]:border-t [&>div+div]:border-[var(--line)]">{children}</GlassCard>
+    <section className="mb-6">
+      <h2 className="mb-1.5 ml-4 text-[12px] font-medium text-[var(--fg-3)]">{title}</h2>
+      <Surface className="divide-y divide-[var(--line)]">{children}</Surface>
     </section>
   )
 }
 
 function Row({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-[64px] items-center justify-between gap-6 px-5 py-3.5">
+    <div className="flex min-h-[52px] items-center justify-between gap-6 px-4 py-2.5">
       <div className="min-w-0">
-        <b className="block font-medium">{title}</b>
-        {desc && <span className="mt-px block truncate text-[12.5px] text-[var(--fg-3)]">{desc}</span>}
+        <div className="text-[13.5px]">{title}</div>
+        {desc && <div className="truncate text-[12px] text-[var(--fg-3)]">{desc}</div>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -34,36 +29,22 @@ function Row({ title, desc, children }: { title: string; desc?: ReactNode; child
 }
 
 export function SettingsView() {
-  const { settings: s, save, dark, version, ytdlpVersion, setYtdlpVersion, ensureEngine, update, setUpdate } = useApp()
+  const { settings: s, save, version, ytdlpVersion, setYtdlpVersion, ensureEngine, update, setUpdate } = useApp()
   const [engineBusy, setEngineBusy] = useState(false)
 
-  const sw = (key: BoolKey) => (
-    <GlassSwitch label={key} checked={s[key]} onChange={(v) => save({ [key]: v })} dark={dark} />
-  )
-
+  const sw = (key: BoolKey, label: string) => <Switch label={label} checked={s[key]} onChange={(v) => save({ [key]: v })} />
   const select = (key: keyof Settings, label: string, options: [string, string][]) => (
-    <GlassSelect
-      label={<span className="sr-only">{label}</span>}
-      className="w-48 gap-0"
-      value={String(s[key])}
-      onValueChange={(v) => v !== null && save({ [key]: v } as Partial<Settings>)}
-      options={options.map(([value, l]) => ({ value, label: l }))}
-    />
+    <Select label={label} value={String(s[key])} onChange={(v) => save({ [key]: v } as Partial<Settings>)} options={options} />
   )
-
   const stepper = (key: 'concurrency' | 'fragments', min: number, max: number) => (
-    <div className="flex items-center rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08]">
-      {[-1, 1].map((d, i) => (
-        <button
-          key={d}
-          onClick={() => save({ [key]: Math.min(max, Math.max(min, s[key] + d)) })}
-          aria-label={d < 0 ? 'Menos' : 'Mais'}
-          className={`grid size-8 place-items-center rounded-full text-lg text-[var(--fg-2)] hover:bg-white hover:text-[var(--fg)] dark:hover:bg-white/15 ${i ? 'order-3' : ''}`}
-        >
-          {d < 0 ? '−' : '+'}
-        </button>
-      ))}
-      <span className="order-2 w-9 text-center font-semibold tabular-nums">{s[key]}</span>
+    <div className="flex h-8 items-center rounded-full bg-[var(--fill)]">
+      <button aria-label="Menos" onClick={() => save({ [key]: Math.max(min, s[key] - 1) })} className="grid h-8 w-9 place-items-center rounded-l-full text-[var(--fg-2)] hover:text-[var(--fg)]">
+        −
+      </button>
+      <span className="w-7 text-center text-[13px] font-semibold tabular-nums">{s[key]}</span>
+      <button aria-label="Mais" onClick={() => save({ [key]: Math.min(max, s[key] + 1) })} className="grid h-8 w-9 place-items-center rounded-r-full text-[var(--fg-2)] hover:text-[var(--fg)]">
+        +
+      </button>
     </div>
   )
 
@@ -82,83 +63,72 @@ export function SettingsView() {
   })()
 
   return (
-    <div className="mx-auto max-w-[760px]">
-      <PageHead title="Ajustes" sub="Tudo é salvo automaticamente." />
+    <div className="mx-auto max-w-[640px]">
+      <PageHead title="Ajustes" />
 
       <Group title="Geral">
         <Row title="Pasta de downloads" desc={s.folder}>
-          <GlassButton
-            size="sm"
-            icon={<Icon name="folder" />}
-            iconPosition="start"
+          <Button
             onClick={async () => {
               const f = await fenec.pickFolder()
               if (f) save({ folder: f })
             }}
           >
-            Alterar
-          </GlassButton>
+            Alterar…
+          </Button>
         </Row>
-        <Row title="Tema">
-          <GlassTabs<Settings['theme']>
-            aria-label="Tema"
+        <Row title="Aparência">
+          <Segmented<Settings['theme']>
+            label="Aparência"
             value={s.theme}
-            onValueChange={(theme) => save({ theme })}
-            highlightClassName="bg-fenec dark:bg-fenec"
+            onChange={(theme) => save({ theme })}
             options={[
-              { value: 'system', label: 'Sistema', icon: <Icon name="monitor" /> },
-              { value: 'light', label: 'Claro', icon: <Icon name="sun" /> },
-              { value: 'dark', label: 'Escuro', icon: <Icon name="moon" /> },
+              { value: 'system', label: 'Automático' },
+              { value: 'light', label: 'Claro' },
+              { value: 'dark', label: 'Escuro' },
             ]}
           />
         </Row>
-        <Row title="Detectar links copiados" desc="Sugere baixar quando você copia um link e volta ao app.">
-          {sw('clipboardWatch')}
+        <Row title="Detectar links copiados" desc="Sugere baixar ao copiar um link e voltar ao app.">
+          {sw('clipboardWatch', 'Detectar links copiados')}
         </Row>
-        <Row title="Notificações" desc="Avisa quando um download termina com o app em segundo plano.">
-          {sw('notifications')}
+        <Row title="Notificações" desc="Avisa quando um download termina em segundo plano.">
+          {sw('notifications', 'Notificações')}
         </Row>
       </Group>
 
       <Group title="Padrões de download">
-        <Row title="Tipo padrão">{select('defaultMode', 'Tipo padrão', [['video', 'Vídeo'], ['audio', 'Áudio']])}</Row>
-        <Row title="Qualidade de vídeo" desc="Usada quando disponível.">
-          {select('videoQuality', 'Qualidade', [['best', 'Máxima'], ...ALL_HEIGHTS.map((h): [string, string] => [String(h), `${h}p`])])}
-        </Row>
+        <Row title="Tipo">{select('defaultMode', 'Tipo padrão', [['video', 'Vídeo'], ['audio', 'Áudio']])}</Row>
+        <Row title="Qualidade de vídeo">{select('videoQuality', 'Qualidade', [['best', 'Máxima'], ...ALL_HEIGHTS.map((h): [string, string] => [String(h), `${h}p`])])}</Row>
         <Row title="Formato de vídeo">{select('videoFormat', 'Formato de vídeo', ['mp4', 'mkv', 'webm'].map((f): [string, string] => [f, f.toUpperCase()]))}</Row>
         <Row title="Formato de áudio">{select('audioFormat', 'Formato de áudio', ['mp3', 'm4a', 'opus', 'flac', 'wav'].map((f): [string, string] => [f, f.toUpperCase()]))}</Row>
-        <Row title="Capa e metadados" desc="Incorpora miniatura, título e artista no arquivo.">
-          {sw('embedThumbnail')}
+        <Row title="Capa e metadados" desc="Miniatura, título e artista no arquivo.">
+          {sw('embedThumbnail', 'Capa e metadados')}
         </Row>
-        <Row title="Legendas" desc="Incorpora legendas em português e inglês quando houver.">
-          {sw('subtitles')}
+        <Row title="Legendas" desc="Português e inglês, quando houver.">
+          {sw('subtitles', 'Legendas')}
         </Row>
         <Row title="Pular patrocínios" desc="Remove trechos patrocinados (SponsorBlock).">
-          {sw('sponsorblock')}
+          {sw('sponsorblock', 'Pular patrocínios')}
         </Row>
       </Group>
 
       <Group title="Desempenho">
-        <Row title="Downloads simultâneos" desc="Quantos itens da fila baixam ao mesmo tempo.">
-          {stepper('concurrency', 1, 6)}
-        </Row>
-        <Row title="Conexões por arquivo" desc="Acelera downloads em partes (HLS/DASH).">
+        <Row title="Downloads simultâneos">{stepper('concurrency', 1, 6)}</Row>
+        <Row title="Conexões por arquivo" desc="Acelera vídeos divididos em partes.">
           {stepper('fragments', 1, 16)}
         </Row>
-        <Row title="Limite de velocidade" desc="Por download.">
+        <Row title="Limite de velocidade">
           {select('rateLimit', 'Limite', [['', 'Sem limite'], ['500K', '500 KB/s'], ['1M', '1 MB/s'], ['2M', '2 MB/s'], ['5M', '5 MB/s'], ['10M', '10 MB/s']])}
         </Row>
       </Group>
 
       <Group title="Avançado">
-        <Row title="Cookies do navegador" desc="Para conteúdo que exige login (privado, restrito por idade).">
+        <Row title="Cookies do navegador" desc="Para conteúdo que exige login.">
           {select('cookiesFrom', 'Navegador', [['', 'Não usar'], ['chrome', 'Chrome'], ['edge', 'Edge'], ['firefox', 'Firefox'], ['brave', 'Brave'], ['opera', 'Opera'], ['safari', 'Safari']])}
         </Row>
-        <Row title="Motor yt-dlp" desc={ytdlpVersion ? `Versão ${ytdlpVersion}` : 'Ainda não instalado'}>
-          <GlassButton
-            size="sm"
-            icon={<Icon name="refresh" />}
-            iconPosition="start"
+        <Row title="Motor de downloads" desc={ytdlpVersion ? `yt-dlp ${ytdlpVersion}` : 'Ainda não instalado'}>
+          <Button
             disabled={engineBusy}
             onClick={async () => {
               setEngineBusy(true)
@@ -173,44 +143,40 @@ export function SettingsView() {
               setEngineBusy(false)
             }}
           >
-            {engineBusy ? 'Atualizando…' : 'Atualizar motor'}
-          </GlassButton>
+            {engineBusy ? 'Atualizando…' : 'Atualizar'}
+          </Button>
         </Row>
-        <Row title="Atualizações automáticas" desc="Baixa novas versões do Fenec pelo GitHub.">
-          {sw('autoUpdate')}
+        <Row title="Atualizações automáticas" desc="Instala novas versões do Fenec pelo GitHub.">
+          {sw('autoUpdate', 'Atualizações automáticas')}
         </Row>
       </Group>
 
-      <section className="mb-7">
-        <h2 className="mb-2.5 ml-1 text-[11px] font-semibold tracking-[0.08em] text-[var(--fg-3)] uppercase">Sobre</h2>
-        <GlassCard className="flex items-center gap-4 rounded-[24px] p-5">
-          <img src="assets/icon.png" alt="" className="size-[52px] rounded-[14px]" />
-          <div>
-            <b className="text-base font-semibold">Fenec Download</b>
-            <span className="block text-[13px] text-[var(--fg-3)]">Versão {version}</span>
+      <Group title="Sobre">
+        <div className="flex items-center gap-3.5 px-4 py-3.5">
+          <img src="assets/icon.png" alt="" className="size-11 rounded-[11px]" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-semibold">Fenec Download</div>
+            <div className="text-[12px] text-[var(--fg-3)]">Versão {version}</div>
           </div>
-          <div className="ml-auto flex gap-2">
-            <GlassButton size="sm" icon={<Icon name="github" />} iconPosition="start" onClick={() => fenec.external('https://github.com/DhionathanRibeiro/Fenec-Download')}>
-              GitHub
-            </GlassButton>
-            {update?.state === 'ready' ? (
-              <GlassButton size="sm" material="tinted" className="bg-fenec text-fenec-ink" onClick={() => fenec.installUpdate()}>
-                {updateLabel}
-              </GlassButton>
-            ) : (
-              <GlassButton
-                size="sm"
-                onClick={() => {
-                  setUpdate(null)
-                  fenec.checkUpdate()
-                }}
-              >
-                {updateLabel}
-              </GlassButton>
-            )}
-          </div>
-        </GlassCard>
-      </section>
+          <Button kind="plain" icon="github" onClick={() => fenec.external('https://github.com/DhionathanRibeiro/Fenec-Download')}>
+            GitHub
+          </Button>
+          {update?.state === 'ready' ? (
+            <Button kind="prominent" onClick={() => fenec.installUpdate()}>
+              {updateLabel}
+            </Button>
+          ) : (
+            <Button
+              onClick={() => {
+                setUpdate(null)
+                fenec.checkUpdate()
+              }}
+            >
+              {updateLabel}
+            </Button>
+          )}
+        </div>
+      </Group>
     </div>
   )
 }

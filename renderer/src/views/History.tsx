@@ -1,13 +1,11 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
-import { GlassButton } from '@/components/liquid-glass/glass-button'
-import { GlassCard } from '@/components/liquid-glass/glass-card'
-import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { fenec, type HistoryItem } from '../api'
 import { Empty, notify, PageHead, useApp } from '../App'
 import { dayGroup, fmtBytes, fmtDate } from '../format'
 import { Icon } from '../icons'
-import { RowAction, Thumb } from './Queue'
+import { Button, IconButton, Segmented, Surface } from '../ui'
+import { Thumb } from './Queue'
 
 type Filter = 'all' | 'video' | 'audio'
 
@@ -15,8 +13,10 @@ export function History() {
   const { history, setHistory, analyze } = useApp()
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<Filter>('all')
-  const q = query.toLowerCase()
-  const items = history.filter((h) => (mode === 'all' || h.mode === mode) && (!q || `${h.title} ${h.uploader} ${h.site}`.toLowerCase().includes(q)))
+  const items = useMemo(() => {
+    const q = query.toLowerCase()
+    return history.filter((h) => (mode === 'all' || h.mode === mode) && (!q || `${h.title} ${h.uploader} ${h.site}`.toLowerCase().includes(q)))
+  }, [history, query, mode])
   const n = history.length
 
   const open = async (h: HistoryItem) => {
@@ -26,17 +26,16 @@ export function History() {
 
   let last = ''
   return (
-    <div className="mx-auto max-w-[760px]">
-      <PageHead title="Histórico" sub={`${n} download${n === 1 ? '' : 's'} concluído${n === 1 ? '' : 's'}`}>
+    <div className="mx-auto max-w-[720px]">
+      <PageHead title="Histórico" sub={n ? `${n} download${n === 1 ? '' : 's'} concluído${n === 1 ? '' : 's'}` : undefined}>
         {n > 0 && (
-          <GlassButton
-            size="sm"
+          <Button
             onClick={async () => {
               if (confirm('Limpar todo o histórico? Os arquivos baixados não serão apagados.')) setHistory(await fenec.clearHistory())
             }}
           >
             Limpar histórico
-          </GlassButton>
+          </Button>
         )}
       </PageHead>
 
@@ -44,22 +43,20 @@ export function History() {
         <Empty title="Sem histórico" text="Os downloads concluídos aparecem aqui." />
       ) : (
         <>
-          <div className="mb-5 flex items-center gap-3">
-            <GlassCard className="flex h-12 flex-1 items-center gap-2.5 rounded-full px-4 text-[var(--fg-3)]">
-              <Icon name="search" size={17} />
+          <div className="mb-4 flex items-center gap-3">
+            <label className="flex h-8 flex-1 items-center gap-2 rounded-full bg-[var(--fill)] px-3 text-[var(--fg-3)] focus-within:ring-2 focus-within:ring-fenec/50">
+              <Icon name="search" size={15} />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por título, canal ou site"
-                className="h-full min-w-0 flex-1 bg-transparent text-[var(--fg)] outline-none placeholder:text-[var(--fg-3)]"
+                placeholder="Buscar"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[var(--fg)] outline-none placeholder:text-[var(--fg-3)]"
               />
-            </GlassCard>
-            <GlassTabs<Filter>
-              aria-label="Filtrar"
-              size="lg"
+            </label>
+            <Segmented<Filter>
+              label="Filtrar"
               value={mode}
-              onValueChange={setMode}
-              highlightClassName="bg-fenec dark:bg-fenec"
+              onChange={setMode}
               options={[
                 { value: 'all', label: 'Tudo' },
                 { value: 'video', label: 'Vídeo' },
@@ -71,21 +68,21 @@ export function History() {
           {items.length === 0 ? (
             <Empty title="Nada encontrado" text="Tente outro termo." />
           ) : (
-            <GlassCard className="rounded-[24px] p-1.5">
+            <Surface className="p-1">
               {items.map((h) => {
                 const g = dayGroup(h.date)
                 const header = g !== last
                 last = g
                 return (
                   <Fragment key={h.id}>
-                    {header && <div className="px-3 pt-3 pb-1 text-xs font-semibold text-[var(--fg-3)]">{g}</div>}
-                    <div className="group flex items-center gap-3.5 rounded-[18px] p-2.5 pr-3 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                    {header && <div className="px-2.5 pt-2.5 pb-1 text-[12px] font-semibold text-[var(--fg-3)]">{g}</div>}
+                    <div className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60">
                       <Thumb src={h.thumbnail} />
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <div className="truncate font-medium" title={h.title}>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="truncate text-[13.5px] font-medium" title={h.title}>
                           {h.title}
                         </div>
-                        <div className="truncate text-[12.5px] text-[var(--fg-3)] tabular-nums">
+                        <div className="truncate text-[12px] text-[var(--fg-3)] tabular-nums">
                           {[
                             h.site,
                             h.isPlaylist ? `${h.count} arquivos` : (h.format || '').toUpperCase(),
@@ -94,21 +91,21 @@ export function History() {
                             fmtDate(h.date),
                           ]
                             .filter(Boolean)
-                            .join('  ·  ')}
+                            .join(' · ')}
                         </div>
                       </div>
-                      <div className="flex gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
-                        {h.file && !h.isPlaylist && <RowAction icon="play" label="Abrir" onClick={() => open(h)} />}
-                        <RowAction icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(h.file || h.folder)} />
-                        <RowAction icon="retry" label="Baixar de novo" onClick={() => analyze(h.url)} />
-                        <RowAction icon="external" label="Abrir página original" onClick={() => fenec.external(h.url)} />
-                        <RowAction icon="trash" label="Remover do histórico" danger onClick={async () => setHistory(await fenec.removeHistory(h.id))} />
+                      <div className="flex gap-0.5 opacity-50 transition-opacity group-hover:opacity-100">
+                        {h.file && !h.isPlaylist && <IconButton icon="play" label="Abrir" onClick={() => open(h)} />}
+                        <IconButton icon="folder" label="Mostrar na pasta" onClick={() => fenec.reveal(h.file || h.folder)} />
+                        <IconButton icon="retry" label="Baixar de novo" onClick={() => analyze(h.url)} />
+                        <IconButton icon="external" label="Abrir página original" onClick={() => fenec.external(h.url)} />
+                        <IconButton icon="trash" label="Remover do histórico" danger onClick={async () => setHistory(await fenec.removeHistory(h.id))} />
                       </div>
                     </div>
                   </Fragment>
                 )
               })}
-            </GlassCard>
+            </Surface>
           )}
         </>
       )}
