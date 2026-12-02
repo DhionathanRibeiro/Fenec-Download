@@ -1,0 +1,98 @@
+{
+  "name": "fenec-download",
+  "productName": "Fenec Download",
+  "version": "1.0.0",
+  "description": "Downloader de vídeos e áudios moderno e minimalista.",
+  "main": "src/main/main.js",
+  "author": "Dhionathan Ribeiro",
+  "license": "MIT",
+  "homepage": "https://github.com/DhionathanRibeiro/Fenec-Download",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DhionathanRibeiro/Fenec-Download.git"
+  },
+  "scripts": {
+    "build:ui": "vite build --config renderer/vite.config.mts",
+    "start": "npm run build:ui && electron .",
+    "dev": "node scripts/dev.mjs",
+    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/ytdlp.js && node --check src/main/store.js && npm run build:ui",
+    "dist": "npm run build:ui && electron-builder",
+    "dist:win": "npm run build:ui && electron-builder --win",
+    "dist:mac": "npm run build:ui && electron-builder --mac",
+    "dist:linux": "npm run build:ui && electron-builder --linux",
+    "release": "npm run build:ui && electron-builder --publish always"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "^0.1.0-beta.13",
+    "@ui-sdk/react": "^0.1.0-beta.13",
+    "electron-updater": "^6.8.11",
+    "ffmpeg-static": "^5.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^44.12.0",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1"
+  },
+  "build": {
+    "appId": "com.dhionathanribeiro.fenecdownload",
+    "productName": "Fenec Download",
+    "copyright": "© Dhionathan Ribeiro",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/main/**/*",
+      "dist-renderer/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "DhionathanRibeiro",
+        "repo": "Fenec-Download"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Fenec-Download-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Fenec Download"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "artifactName": "Fenec-Download-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "artifactName": "Fenec-Download-${version}.${ext}"
+    }
+  }
+}
