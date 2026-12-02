@@ -1,10 +1,12 @@
 // Kit de controles do Fenec, no espírito das diretrizes da Apple:
-// - o vidro fica só na camada de navegação (barra lateral, avisos), que flutua sobre o conteúdo;
-// - o conteúdo usa superfícies sólidas agrupadas, como os Ajustes do macOS;
+// - os controles são de vidro (Liquid Glass): botões, segmentados, menus, barra lateral, avisos;
+// - o conteúdo usa superfícies sólidas agrupadas, como os Ajustes do macOS (vidro sobre vidro, não);
 // - um único estilo por tipo de controle, sempre em cápsula, com um só destaque (laranja)
 //   reservado à ação principal da tela e aos estados ligados.
 import { memo, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
+import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { Icon, type IconName } from './icons'
 
 type Size = 'sm' | 'md' | 'lg'
@@ -31,14 +33,38 @@ type ButtonProps = {
   children?: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>
 
+const GLASS_SIZE = { sm: 'sm', md: 'sm', lg: 'md' } as const
+const GLASS_FIT: Record<Size, string> = { sm: '!h-7 !px-3 !text-[12.5px]', md: '!px-3.5 !text-[13px]', lg: '!px-5 !text-[14px]' }
+
 export function Button({ kind = 'secondary', size = 'md', icon, children, className = '', type = 'button', ...rest }: ButtonProps) {
+  const ic = icon && <Icon name={icon} size={size === 'lg' ? 17 : 15} className="shrink-0" />
+  // Principal: vidro tingido de laranja. Secundário: vidro claro, que deixa ver o que está atrás.
+  if (kind !== 'plain') {
+    const { onClick, disabled, title, 'aria-label': ariaLabel } = rest
+    return (
+      <GlassButton
+        material={kind === 'prominent' ? 'tinted' : 'clear'}
+        size={GLASS_SIZE[size]}
+        icon={ic || undefined}
+        iconPosition="start"
+        type={type as 'button'}
+        onClick={onClick as never}
+        disabled={disabled}
+        title={title}
+        aria-label={ariaLabel}
+        className={`!font-medium ${GLASS_FIT[size]} ${kind === 'prominent' ? 'bg-fenec text-white dark:text-fenec-ink' : ''} ${className}`}
+      >
+        {children}
+      </GlassButton>
+    )
+  }
   return (
     <button
       type={type}
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-medium whitespace-nowrap transition-[background-color,filter,color,transform] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-fenec/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 ${BTN_SIZE[size]} ${BTN_KIND[kind]} ${className}`}
       {...rest}
     >
-      {icon && <Icon name={icon} size={size === 'lg' ? 17 : 15} />}
+      {ic}
       {children}
     </button>
   )
@@ -58,7 +84,7 @@ export function IconButton({ icon, label, danger, ...rest }: { icon: IconName; l
   )
 }
 
-// Controle segmentado: trilho cinza, segmento escolhido em branco (claro) ou cinza elevado (escuro).
+// Controle segmentado: o item escolhido é uma lente de vidro que desliza entre as opções.
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -72,28 +98,16 @@ export function Segmented<T extends string>({
   label: string
   size?: Size
 }) {
-  const h = size === 'lg' ? 'h-9 px-4 text-[13.5px]' : size === 'sm' ? 'h-6 px-2.5 text-xs' : 'h-7 px-3 text-[13px]'
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-[var(--fill)] p-0.5">
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fenec/60 ${h} ${
-              on ? 'bg-[var(--seg)] text-[var(--fg)] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.04)]' : 'text-[var(--fg-2)] hover:text-[var(--fg)]'
-            }`}
-          >
-            {o.icon && <Icon name={o.icon} size={15} />}
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
+    <GlassTabs<T>
+      aria-label={label}
+      size={size}
+      value={value}
+      onValueChange={onChange}
+      highlightClassName="bg-white dark:bg-[#5a5a5e]"
+      className="!bg-[var(--fill)]"
+      options={options.map((o) => ({ value: o.value, label: o.label, icon: o.icon ? <Icon name={o.icon} size={15} /> : undefined }))}
+    />
   )
 }
 
@@ -114,24 +128,24 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-// Botão de menu (popup button): usa o menu nativo do sistema, leve e acessível.
+// Botão de menu (popup button): cápsula de vidro com o menu nativo do sistema por cima,
+// leve e acessível (teclado, leitor de tela, rolagem de listas longas).
 export function Select({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: [string, string][]; label: string }) {
+  const current = options.find(([v]) => v === value)?.[1] ?? ''
   return (
-    <label className="relative inline-flex">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-8 min-w-[148px] cursor-pointer appearance-none rounded-full bg-[var(--fill)] pr-8 pl-3.5 text-[13px] font-medium text-[var(--fg)] outline-none hover:bg-[var(--fill-2)] focus-visible:ring-2 focus-visible:ring-fenec/60"
-      >
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevronDown" size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[var(--fg-3)]" />
-    </label>
+    <GlassButton asChild pull={false} size="sm" className="!h-8 min-w-[148px] !justify-between !gap-3 !pr-3 !pl-3.5 !text-[13px] !font-medium">
+      <label>
+        <span className="pointer-events-none">{current}</span>
+        <Icon name="chevronDown" size={14} className="pointer-events-none opacity-60" />
+        <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 z-10 cursor-pointer opacity-0">
+          {options.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+    </GlassButton>
   )
 }
 

@@ -1620,7 +1620,9 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const holdRef = useRef<HTMLSpanElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current), [morph])
+  useEffect(() => {
+    morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current)
+  }, [morph])
   return (
     <>
       <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
@@ -1633,7 +1635,9 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
 /** The anchor's share of the glass: the first child of the control that opens the popup. */
 export function GlassPopupAnchor({ popup }: { popup: GlassPopup }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => popup.setTrigger(canvasRef.current), [popup])
+  useEffect(() => {
+    popup.setTrigger(canvasRef.current)
+  }, [popup])
   return (
     <>
       <GlassStyles />

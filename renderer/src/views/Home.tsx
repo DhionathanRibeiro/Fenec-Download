@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
+import { GlassCard } from '@/components/liquid-glass/glass-card'
+import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { fenec, type MediaInfo, type Mode } from '../api'
 import { notify, useApp } from '../App'
 import { fmtDuration, qualityBadge } from '../format'
@@ -32,8 +35,12 @@ export function Home() {
   const input = useRef<HTMLInputElement>(null)
   const busy = home.loading || !!home.info || !!home.error
 
-  useEffect(() => setText(home.url), [home.url])
-  useEffect(() => input.current?.focus(), [])
+  useEffect(() => {
+    setText(home.url)
+  }, [home.url])
+  useEffect(() => {
+    input.current?.focus()
+  }, [])
 
   const active = queue.filter((j) => j.status !== 'done').slice(0, 3)
 
@@ -55,8 +62,8 @@ export function Home() {
             e.preventDefault()
             analyze(text)
           }}
-          className="flex h-12 items-center gap-2 rounded-full bg-[var(--surface)] pr-1.5 pl-4 text-left shadow-[0_0_0_0.5px_var(--line),0_2px_8px_rgba(0,0,0,0.05)] transition-shadow focus-within:shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_var(--color-fenec)]"
         >
+          <GlassCard className="flex h-[52px] items-center gap-2 rounded-full pr-1.5 pl-4 text-left">
           <Icon name="link" size={18} className="shrink-0 text-[var(--fg-3)]" />
           <input
             ref={input}
@@ -86,14 +93,10 @@ export function Home() {
               Colar
             </Button>
           )}
-          <button
-            type="submit"
-            aria-label="Analisar"
-            disabled={!text.trim()}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-fenec text-white transition-[filter,opacity,transform] outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fenec/60 active:scale-95 disabled:opacity-30 dark:text-fenec-ink"
-          >
+          <GlassButton type="submit" material="tinted" aria-label="Analisar" disabled={!text.trim()} className="w-10 !px-0 bg-fenec text-white dark:text-fenec-ink">
             <Icon name="arrowRight" size={18} strokeWidth={2.2} />
-          </button>
+          </GlassButton>
+          </GlassCard>
         </form>
 
         {!busy && (
@@ -305,23 +308,30 @@ function MediaCard({ info }: { info: MediaInfo }) {
         )}
       </Surface>
 
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <Button
-          kind="plain"
-          icon="folder"
-          title="Alterar pasta de destino"
-          className="max-w-[60%] !justify-start"
-          onClick={async () => {
-            const f = await fenec.pickFolder()
-            if (f) await save({ folder: f })
-          }}
-        >
-          <span className="truncate [direction:rtl]">{settings.folder}</span>
-        </Button>
-        <Button kind="prominent" size="lg" icon="download" onClick={download}>
-          {info.isPlaylist ? 'Baixar playlist' : 'Baixar'}
-        </Button>
-      </div>
+      {/* Barra de ação flutuante, de vidro, como as barras de ferramentas da Apple.
+          Vai direto para o <body>: um ancestral animado prenderia o position: fixed. */}
+      {createPortal(
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center pl-[88px]">
+        <GlassCard className="rise pointer-events-auto flex max-w-[640px] items-center gap-2 rounded-full p-1.5 pl-2">
+          <Button
+            kind="plain"
+            icon="folder"
+            title="Alterar pasta de destino"
+            className="max-w-[340px] !justify-start"
+            onClick={async () => {
+              const f = await fenec.pickFolder()
+              if (f) await save({ folder: f })
+            }}
+          >
+            <span className="truncate [direction:rtl]">{settings.folder}</span>
+          </Button>
+          <Button kind="prominent" size="lg" icon="download" onClick={download}>
+            {info.isPlaylist ? 'Baixar playlist' : 'Baixar'}
+          </Button>
+        </GlassCard>
+      </div>,
+        document.body,
+      )}
     </div>
   )
 }

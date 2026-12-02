@@ -325,7 +325,10 @@ export function GlassLayer({
   const tuneRef = useRef({ tint, blur, optics, restHeight })
   tuneRef.current = { tint, blur, optics, restHeight }
   const pokeRef = useRef<(() => void) | null>(null)
-  useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight])
+  // Fenec: chaves para o efeito não devolver o retorno de poke() como cleanup (o React quebrava ao desmontar).
+  useEffect(() => {
+    pokeRef.current?.()
+  }, [droplet, tint, blur, optics, restHeight])
   // A pulse plays when the value changes, never for the one the glass was mounted with.
   const pulseRef = useRef<(() => void) | null>(null)
   const pulseHoldRef = useRef(pulseHold)

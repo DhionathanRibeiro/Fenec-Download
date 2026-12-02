@@ -235,7 +235,9 @@ export function GlassSlideToConfirm({
   }, [])
 
   // The thumb's marks are driven by springs: a new state starts them.
-  useEffect(() => controller.current?.wake(), [state])
+  useEffect(() => {
+    controller.current?.wake()
+  }, [state])
 
   useEffect(() => {
     if (state !== 'success' || !resetAfter) return

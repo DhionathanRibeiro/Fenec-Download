@@ -201,6 +201,10 @@ export function App() {
     }
   }, [analyze])
 
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [view])
+
   const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length
 
   const ctx = useMemo<Ctx>(
@@ -236,13 +240,17 @@ export function App() {
       <GlassStyles />
       <Backdrop />
 
-      <div className="relative grid h-full grid-cols-[88px_1fr] grid-rows-[44px_1fr]">
-        <header className={`drag col-span-2 flex items-center gap-2.5 ${platform === 'darwin' ? 'pl-[92px]' : 'pl-6'}`}>
+      {/* A janela inteira rola (não uma caixa interna): assim o vidro não precisa
+          refotografar a página a cada frame de rolagem. */}
+      <div className="relative">
+        <header
+          className={`drag fixed inset-x-0 top-0 z-40 flex h-11 items-center gap-2.5 bg-[var(--bg)]/80 backdrop-blur-md ${platform === 'darwin' ? 'pl-[92px]' : 'pl-6'}`}
+        >
           <img src="assets/logo.svg" alt="" className="size-[22px]" />
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
         </header>
 
-        <nav aria-label="Navegação" className="flex flex-col items-center pt-1 pb-4">
+        <nav aria-label="Navegação" className="fixed top-11 bottom-0 left-0 z-30 flex w-[88px] flex-col items-center pt-1 pb-4">
           {/* Único vidro da tela: a barra de navegação, que flutua sobre o conteúdo. */}
           <GlassCard className="flex h-full flex-col items-center gap-1 rounded-[24px] p-1.5">
             {NAV.map((n) => (
@@ -254,8 +262,8 @@ export function App() {
           </GlassCard>
         </nav>
 
-        <main className="relative min-h-0 overflow-hidden">
-          <div key={view} className="fade absolute inset-0 overflow-y-auto px-10 pt-4 pb-16">
+        <main className="min-h-screen pt-11 pl-[88px]">
+          <div key={view} className="fade px-10 pt-4 pb-28">
             {view === 'home' && <Home />}
             {view === 'queue' && <Queue />}
             {view === 'history' && <History />}
