@@ -4,14 +4,7 @@ import { fenec, friendlyError, type Settings } from '../api'
 import { notify, PageHead, useApp } from '../App'
 import { Button, Segmented, Select, Surface, Switch } from '../ui'
 import { ALL_HEIGHTS } from './Home'
-
-const MAC = navigator.userAgent.includes('Mac')
-const QUICK_KEYS: [string, string][] = [
-  ['CommandOrControl+Shift+Space', MAC ? '⌘ ⇧ Espaço' : 'Ctrl + Shift + Espaço'],
-  ['Alt+Shift+F', MAC ? '⌥ ⇧ F' : 'Alt + Shift + F'],
-  ['CommandOrControl+Alt+D', MAC ? '⌘ ⌥ D' : 'Ctrl + Alt + D'],
-  ['', 'Desativado'],
-]
+import { ShortcutRecorder } from '../components/ShortcutRecorder'
 
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
@@ -106,8 +99,8 @@ export function SettingsView() {
       </Group>
 
       <Group title="Download rápido">
-        <Row title="Atalho no sistema" desc="Abre uma barra no meio da tela: cole o link, Enter e pronto.">
-          {select('quickKey', 'Atalho', QUICK_KEYS)}
+        <Row title="Atalho no sistema" desc="Abre a barra de download rápido de qualquer lugar.">
+          <ShortcutRecorder value={s.quickKey} onSaved={() => save({})} />
         </Row>
         {sw('runInBackground', 'Continuar na bandeja ao fechar', 'Os downloads e o atalho seguem funcionando com a janela fechada.')}
       </Group>

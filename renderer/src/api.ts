@@ -100,6 +100,8 @@ export type FenecApi = {
   quickResize(height: number): Promise<void>
   quickOpenApp(): Promise<void>
   shortcutLabel(): Promise<string>
+  setShortcut(accel: string): Promise<{ ok: boolean; label: string }>
+  pauseShortcut(paused: boolean): Promise<void>
   pause(id: string): Promise<void>
   resume(id: string): Promise<void>
   remove(id: string): Promise<void>

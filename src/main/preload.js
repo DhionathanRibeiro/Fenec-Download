@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('fenec', {
   quickResize: (h) => ipcRenderer.invoke('quick:resize', h),
   quickOpenApp: () => ipcRenderer.invoke('quick:open-app'),
   shortcutLabel: () => ipcRenderer.invoke('shortcut:label'),
+  setShortcut: (accel) => ipcRenderer.invoke('shortcut:set', accel),
+  pauseShortcut: (paused) => ipcRenderer.invoke('shortcut:pause', paused),
   pause: (id) => ipcRenderer.invoke('queue:pause', id),
   resume: (id) => ipcRenderer.invoke('queue:resume', id),
   remove: (id) => ipcRenderer.invoke('queue:remove', id),

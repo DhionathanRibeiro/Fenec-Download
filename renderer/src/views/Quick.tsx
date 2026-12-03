@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { GlassStyles } from '@/components/liquid-glass/glass-layer'
+import { FoxLogo, type FoxLogoHandle } from '../components/FoxLogo'
 import { fenec, friendlyError, type Job, type Mode, type Settings } from '../api'
 import { fmtBytes } from '../format'
 import { Icon } from '../icons'
@@ -24,6 +25,8 @@ export function Quick() {
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const used = useRef(new Set<string>())
+  const fox = useRef<FoxLogoHandle>(null)
+  const seen = useRef(new Map<string, string>())
 
   const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
 
@@ -44,6 +47,8 @@ export function Quick() {
         // As configurações podem ter mudado na janela principal.
         fenec.init().then((d) => setSettings(d.settings))
         if (clip && !used.current.has(clip)) setUrl(clip)
+        // Ao abrir, a raposa levanta as orelhas, atenta.
+        setTimeout(() => fox.current?.play('perk'), 120)
         panel.current?.animate([{ opacity: 0, transform: 'scale(0.96) translateY(-6px)' }, { opacity: 1, transform: 'none' }], {
           duration: 220,
           easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.1)',
@@ -88,6 +93,14 @@ export function Quick() {
   }
 
   const jobs = mine.map((id) => queue.find((j) => j.id === id)).filter(Boolean) as Job[]
+  // Orelhas balançando enquanto baixa; um tremelique contente quando termina.
+  const working = jobs.some((j) => ['queued', 'downloading', 'processing'].includes(j.status))
+  useEffect(() => {
+    for (const j of jobs) {
+      if (j.status === 'done' && seen.current.get(j.id) && seen.current.get(j.id) !== 'done') fox.current?.play('happy')
+      seen.current.set(j.id, j.status)
+    }
+  })
   const folder = settings?.folder.split(/[\\/]/).filter(Boolean).pop() ?? ''
 
   return (
@@ -111,7 +124,7 @@ export function Quick() {
             submit()
           }}
         >
-          <img src="assets/logo.svg" alt="" className="size-7 shrink-0" />
+          <FoxLogo ref={fox} size={30} listening={working} className="shrink-0" />
           <input
             ref={input}
             autoFocus

@@ -7,6 +7,7 @@ import { fenec, type MediaInfo, type Mode } from '../api'
 import { NavRow, notify, useApp } from '../App'
 import { fmtDuration, qualityBadge } from '../format'
 import { Icon } from '../icons'
+import { FoxLogo } from '../components/FoxLogo'
 import { Button, IconButton, Segmented, SectionTitle, Surface, Toggle } from '../ui'
 import { JobRow } from './Queue'
 
@@ -49,7 +50,8 @@ export function Home() {
       <div className={`text-center ${busy ? 'pt-2 pb-4' : 'pt-[9vh] pb-7'}`}>
         {!busy && (
           <div className="rise">
-            <img src="assets/logo.svg" alt="" className="mx-auto mb-5 size-14" />
+            {/* Na tela inicial ela mexe uma orelha de vez em quando, sozinha. */}
+            <FoxLogo size={56} idle className="mx-auto mb-5" />
             <h1 className="mb-2 text-[30px] leading-tight font-semibold tracking-[-0.03em]">
               Cole o link. <span className="text-fenec">O Fenec busca.</span>
             </h1>
@@ -167,7 +169,10 @@ function Skeleton({ onQuick }: { onQuick: () => void }) {
   return (
     <div className="grid gap-3">
       <Surface className="flex gap-4 p-4">
-        <div className="sk aspect-video w-[200px] shrink-0 rounded-xl" />
+        {/* Enquanto lê o link, a raposa fica de orelhas em pé, escutando. */}
+        <div className="sk grid aspect-video w-[200px] shrink-0 place-items-center rounded-xl">
+          <FoxLogo size={44} listening />
+        </div>
         <div className="grid flex-1 content-center gap-2.5">
           <div className="sk h-4 w-[85%]" />
           <div className="sk h-4 w-[55%]" />

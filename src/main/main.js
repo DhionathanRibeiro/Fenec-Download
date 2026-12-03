@@ -170,12 +170,12 @@ async function toggleQuick() {
 function keyLabel(accel) {
   if (!accel) return '';
   const mac = process.platform === 'darwin';
+  const names = mac
+    ? { CommandOrControl: '⌘', Command: '⌘', Control: '⌃', Alt: '⌥', Shift: '⇧', Super: '⌘' }
+    : { CommandOrControl: 'Ctrl', Command: 'Ctrl', Control: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Super: 'Win' };
   return accel
-    .replace('CommandOrControl', mac ? '⌘' : 'Ctrl')
-    .replace('Shift', mac ? '⇧' : 'Shift')
-    .replace('Alt', mac ? '⌥' : 'Alt')
-    .replace('Space', mac ? 'Espaço' : 'Espaço')
     .split('+')
+    .map((k) => names[k] || (k === 'Space' ? 'Espaço' : k))
     .join(mac ? '' : ' + ');
 }
 
@@ -453,6 +453,21 @@ function registerIpc() {
     showMain();
   });
   ipcMain.handle('shortcut:label', () => keyLabel(settings.data.quickKey));
+  // Atalho escolhido pela pessoa: só fica salvo se o sistema aceitar (outro programa pode já usar).
+  ipcMain.handle('shortcut:set', (_e, accel) => {
+    const prev = settings.data.quickKey;
+    settings.data.quickKey = accel || '';
+    if (registerShortcut()) {
+      settings.save();
+      tray?.refresh?.();
+      return { ok: true, label: keyLabel(settings.data.quickKey) };
+    }
+    settings.data.quickKey = prev;
+    registerShortcut();
+    return { ok: false, label: keyLabel(accel) };
+  });
+  // Enquanto a pessoa grava um atalho novo, o atual não pode disparar a barra.
+  ipcMain.handle('shortcut:pause', (_e, paused) => (paused ? globalShortcut.unregisterAll() : registerShortcut()));
 
   ipcMain.handle('queue:pause', (_e, id) => {
     const c = running.get(id);

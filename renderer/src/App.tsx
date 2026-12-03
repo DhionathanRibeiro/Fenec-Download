@@ -5,6 +5,7 @@ import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Mode, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
+import { FoxLogo, type FoxLogoHandle } from './components/FoxLogo'
 import { ProgressBar } from './ui'
 export { ProgressBar }
 import { Home } from './views/Home'
@@ -72,6 +73,8 @@ export function App() {
   // Abertura: o logo aparece primeiro e some numa transição leve para dentro do app.
   const [splash, setSplash] = useState<'in' | 'out' | 'gone'>('in')
   const bootAt = useRef(performance.now())
+  const headerFox = useRef<FoxLogoHandle>(null)
+  const lastStatus = useRef(new Map<string, string>())
   const homeUrl = useRef('')
   const engine = useRef<Promise<void> | null>(null)
   const installedRef = useRef(false)
@@ -250,6 +253,16 @@ export function App() {
   }, [ready])
 
   const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length
+  const downloading = queue.some((j) => ['downloading', 'processing'].includes(j.status))
+
+  // A raposa do canto comemora cada download concluído.
+  useEffect(() => {
+    for (const j of queue) {
+      const prev = lastStatus.current.get(j.id)
+      if (j.status === 'done' && prev && prev !== 'done') headerFox.current?.play('happy')
+      lastStatus.current.set(j.id, j.status)
+    }
+  }, [queue])
 
   const ctx = useMemo<Ctx>(
     () => ({
@@ -291,7 +304,8 @@ export function App() {
         <header
           className={`drag fixed inset-x-0 top-0 z-40 flex h-11 items-center gap-2.5 bg-[var(--bg)]/80 backdrop-blur-md ${platform === 'darwin' ? 'pl-[92px]' : 'pl-6'}`}
         >
-          <img src="assets/logo.svg" alt="" className="size-[22px]" />
+          {/* Orelhas balançando enquanto há downloads em andamento. */}
+          <FoxLogo ref={headerFox} size={22} listening={downloading} />
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
         </header>
 
@@ -360,11 +374,17 @@ function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName
 }
 
 function Splash({ leaving }: { leaving: boolean }) {
+  // Assim que o logo aparece, a raposa mexe as orelhas.
+  const fox = useRef<FoxLogoHandle>(null)
+  useEffect(() => {
+    const t = setTimeout(() => fox.current?.play('twitch'), 620)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <div aria-hidden className={`splash ${leaving ? 'splash-out' : ''}`}>
       <div className="splash-glow" />
       <div className="splash-inner">
-        <img src="assets/logo.svg" alt="" className="splash-logo" />
+        <FoxLogo ref={fox} size={92} className="splash-logo" />
         <div className="splash-name">Fenec Download</div>
       </div>
     </div>
@@ -388,7 +408,7 @@ function Setup({ progress, error, retry }: { progress: number; error: string | n
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-[var(--bg)]/70 backdrop-blur-xl">
       <div className="w-[340px] text-center">
-        <img src="assets/logo.svg" alt="" className="mx-auto size-[72px]" style={{ animation: 'float 3s ease-in-out infinite' }} />
+        <FoxLogo size={72} listening className="mx-auto" />
         <h2 className="mt-5 mb-1.5 text-xl font-semibold tracking-tight">Preparando o Fenec</h2>
         <p className="mb-5 text-[var(--fg-3)]">{error ? `Não foi possível baixar o motor: ${error}` : 'Baixando o motor de downloads. Isso acontece só uma vez.'}</p>
         {error ? (
