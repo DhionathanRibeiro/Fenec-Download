@@ -98,3 +98,27 @@ export const MOVES: Record<FoxMove, { duration: number; pose: (t: number) => Fox
   // Escutando: balanço lento e alternado (use em loop enquanto algo carrega).
   listen: { duration: 2.4, pose: (t) => ({ left: 5 * Math.sin((2 * Math.PI * t) / 1.2), right: -5 * Math.sin((2 * Math.PI * t) / 1.2) }) },
 }
+
+// ---------------- partes, para o mascote atuar ----------------
+// O desenho tem 8 contornos: 0 peito, 1 cabeça e orelhas, 2 focinho, 3 e 4 olhos, 5 e 6 dentro
+// das orelhas, 7 marca da testa. Separando olhos e focinho, dá para piscar e olhar para os lados.
+const SUBPATHS = FOX_PATH.match(/M[^M]*/g) ?? []
+const EYE_LEFT = 3
+const EYE_RIGHT = 4
+const NOSE = 2
+
+/** Centro de cada olho no desenho, para piscar e olhar a partir dele. */
+export const EYE_CENTERS: [number, number][] = [
+  [266, 434],
+  [440, 434],
+]
+
+/**
+ * Cabeça sem os buracos dos olhos e do focinho (para pintá-los por cima, de outra cor) e os
+ * olhos e o focinho à parte. A pose das orelhas vale para a cabeça.
+ */
+export function foxParts(pose: FoxPose) {
+  const full = foxPath(pose).match(/M[^M]*/g) ?? []
+  const body = full.filter((_, i) => i !== EYE_LEFT && i !== EYE_RIGHT && i !== NOSE).join('')
+  return { body, eyes: [SUBPATHS[EYE_LEFT], SUBPATHS[EYE_RIGHT]], nose: SUBPATHS[NOSE] }
+}

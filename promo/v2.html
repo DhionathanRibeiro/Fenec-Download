@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fenec Download — vídeo 2</title>
+    <script>
+      // Relógio virtual: com ?render o tempo só anda quando o gravador manda (window.__advance),
+      // então cada quadro sai perfeito, por mais lento que seja desenhar o vidro.
+      ;(() => {
+        const realRAF = window.requestAnimationFrame.bind(window)
+        window.__frame = () => new Promise((r) => realRAF(() => realRAF(r)))
+        if (!location.search.includes('render')) return
+        let vt = 0, rid = 0, tid = 0
+        const rafs = new Map()
+        let timers = []
+        const d0 = Date.now()
+        performance.now = () => vt
+        Date.now = () => d0 + vt
+        window.requestAnimationFrame = (cb) => (rafs.set(++rid, cb), rid)
+        window.cancelAnimationFrame = (id) => rafs.delete(id)
+        window.setTimeout = (fn, ms = 0, ...a) => (timers.push({ id: ++tid, at: vt + (+ms || 0), fn, a }), tid)
+        window.clearTimeout = (id) => (timers = timers.filter((t) => t.id !== id))
+        window.setInterval = (fn, ms = 0, ...a) => {
+          const id = ++tid
+          const every = Math.max(1, +ms || 1)
+          const tick = () => { timers.push({ id, at: vt + every, fn: () => { tick(); fn(...a) }, a: [] }) }
+          tick()
+          return id
+        }
+        window.clearInterval = window.clearTimeout
+        const starts = new WeakMap()
+        window.__advance = (dt) => {
+          vt += dt
+          for (;;) {
+            const due = timers.filter((t) => t.at <= vt).sort((a, b) => a.at - b.at)
+            if (!due.length) break
+            timers = timers.filter((t) => t.at > vt)
+            for (const t of due) try { typeof t.fn === 'function' && t.fn(...t.a) } catch (e) { console.error(e) }
+          }
+          const cbs = [...rafs.values()]
+          rafs.clear()
+          for (const cb of cbs) try { cb(vt) } catch (e) { console.error(e) }
+          for (const a of document.getAnimations()) {
+            if (!starts.has(a)) starts.set(a, vt - (a.currentTime || 0))
+            a.pause()
+            a.currentTime = vt - starts.get(a)
+          }
+          return vt
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/v2.tsx"></script>
+  </body>
+</html>

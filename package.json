@@ -21,7 +21,8 @@
     "dist:mac": "npm run build:ui && electron-builder --mac",
     "dist:linux": "npm run build:ui && electron-builder --linux",
     "release": "npm run build:ui && electron-builder --publish always",
-    "promo": "vite build --config promo/vite.config.mts && node promo/music.mjs promo/out/music.wav && electron promo/render.cjs"
+    "promo": "vite build --config promo/vite.config.mts && node promo/music.mjs promo/out/music.wav && electron promo/render.cjs",
+    "promo2": "vite build --config promo/vite.config.mts && node promo/promo2.mjs"
   },
   "dependencies": {
     "@ui-sdk/core": "^0.1.0-beta.13",

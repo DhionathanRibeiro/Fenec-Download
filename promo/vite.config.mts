@@ -15,5 +15,6 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'chrome130',
     chunkSizeWarningLimit: 4000,
+    rollupOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), v2: fileURLToPath(new URL('./v2.html', import.meta.url)) } },
   },
 })
