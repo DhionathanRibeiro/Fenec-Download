@@ -117,7 +117,8 @@ function Pop({ t, at, children, style }: { t: number; at: number; children: Reac
 }
 
 function Art({ kind, className = '' }: { kind: 'dunes' | 'ocean' | 'city' | 'forest' | 'vinyl'; className?: string }) {
-  const sky = { dunes: ['#ffb36b', '#c2456a'], ocean: ['#8fd3ff', '#2a5bd7'], city: ['#6a4cff', '#170f3a'], forest: ['#c6f08a', '#1f6b45'], vinyl: ['#ff8a3d', '#3a1606'] }[kind]
+  // Só cores da marca: laranjas, areias e marrons (nada de azul, roxo ou verde).
+  const sky = { dunes: ['#ffb36b', '#e0561c'], ocean: ['#ffe3c4', '#ffb36b'], city: ['#5a2410', '#1a0d04'], forest: ['#ffd2a8', '#ff8a3d'], vinyl: ['#ff8a3d', '#3a1606'] }[kind]
   const id = `a${useId().replace(/:/g, '')}`
   return (
     <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" className={className}>
@@ -131,13 +132,19 @@ function Art({ kind, className = '' }: { kind: 'dunes' | 'ocean' | 'city' | 'for
       {kind === 'dunes' && (
         <>
           <circle cx="104" cy="44" r="16" fill="#fff2d6" opacity=".9" />
-          <path d="M0 62 C30 48 60 50 90 60 S140 58 160 50 V90 H0Z" fill="#7a2a3c" />
-          <path d="M0 74 C40 60 80 66 110 74 S150 72 160 68 V90 H0Z" fill="#3d1220" />
+          <path d="M0 62 C30 48 60 50 90 60 S140 58 160 50 V90 H0Z" fill="#9a3412" />
+          <path d="M0 74 C40 60 80 66 110 74 S150 72 160 68 V90 H0Z" fill="#4a1a08" />
         </>
       )}
-      {kind === 'ocean' && <path d="M0 58 Q20 52 40 58 T80 58 T120 58 T160 58 V90 H0Z" fill="#1c3f9e" />}
-      {kind === 'city' && [8, 30, 46, 70, 92, 110, 132].map((x, i) => <rect key={x} x={x} y={40 + ((i * 17) % 26)} width={16 + (i % 3) * 4} height="60" fill={i % 2 ? '#2b1d66' : '#3a2a85'} />)}
-      {kind === 'forest' && [0, 22, 44, 66, 88, 110, 132, 154].map((x, i) => <path key={x} d={`M${x} 90 L${x + 12} ${34 + (i % 3) * 8} L${x + 24} 90Z`} fill={i % 2 ? '#174d33' : '#21653f'} />)}
+      {kind === 'ocean' && (
+        <>
+          <circle cx="44" cy="40" r="12" fill="#fff6ec" />
+          <path d="M0 58 Q20 52 40 58 T80 58 T120 58 T160 58 V90 H0Z" fill="#e0561c" />
+          <path d="M0 72 Q20 66 40 72 T80 72 T120 72 T160 72 V90 H0Z" fill="#9a3412" />
+        </>
+      )}
+      {kind === 'city' && [8, 30, 46, 70, 92, 110, 132].map((x, i) => <rect key={x} x={x} y={40 + ((i * 17) % 26)} width={16 + (i % 3) * 4} height="60" fill={i % 2 ? '#7a2e12' : '#9a3412'} />)}
+      {kind === 'forest' && [0, 22, 44, 66, 88, 110, 132, 154].map((x, i) => <path key={x} d={`M${x} 90 L${x + 12} ${34 + (i % 3) * 8} L${x + 24} 90Z`} fill={i % 2 ? '#9a3412' : '#c2410c'} />)}
       {kind === 'vinyl' && (
         <>
           <circle cx="80" cy="45" r="32" fill="#140804" />
@@ -304,6 +311,11 @@ function TileMode({ lt }: { lt: number }) {
               <Headphones />
             </g>
           )}
+          {!audio && lt > 1.1 && since < 0.3 && (
+            <g transform={`translate(0 ${-ei(since / 0.3) * 420})`} opacity={1 - p(since, 0.18, 0.3)}>
+              <Headphones />
+            </g>
+          )}
         </Fox>
       </div>
       <div className="absolute left-1/2 top-[150px] flex h-10 w-[176px] -translate-x-1/2 items-center rounded-full bg-[#1a0d04]/8 p-1 text-[13px] font-semibold">
@@ -321,7 +333,7 @@ function TileMode({ lt }: { lt: number }) {
 
 function TileQuality({ lt }: { lt: number }) {
   const opts = ['720p', '1080p', '4K']
-  const step = lt < 0.25 ? 0 : lt < 0.55 ? 1 : 2
+  const pos = spring(lt - 0.25, 2.4, 7) + spring(lt - 0.55, 2.4, 7)
   const pop = back(p(lt, 0.55, 0.95))
   const loop = lt > 2.4 ? Math.sin((lt - 2.4) * 2.2) * 0.03 : 0
   return (
@@ -332,12 +344,22 @@ function TileQuality({ lt }: { lt: number }) {
       >
         4K
       </div>
-      <div className="absolute left-1/2 top-[150px] flex -translate-x-1/2 gap-1.5">
-        {opts.map((o, i) => (
-          <span key={o} className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-none" style={{ background: i === step ? INK : 'rgba(26,13,4,0.08)', color: i === step ? '#fff' : INK, transform: `scale(${i === step ? 1 + wobble(lt - [0, 0.25, 0.55][i], 0.12, 3) : 1})` }}>
-            {o}
-          </span>
-        ))}
+      {/* Duas camadas de texto: escura por baixo, branca recortada no formato do destaque que desliza. */}
+      <div className="absolute left-1/2 top-[150px] -translate-x-1/2">
+        <div className="flex gap-1.5">
+          {opts.map((o) => (
+            <span key={o} className="w-[60px] rounded-full py-1.5 text-center text-[12.5px] font-semibold" style={{ background: 'rgba(26,13,4,0.08)', color: INK }}>
+              {o}
+            </span>
+          ))}
+        </div>
+        <div className="absolute inset-0 flex gap-1.5 rounded-full" style={{ background: INK, clipPath: `inset(0 ${192 - (pos * 66 + 60)}px 0 ${pos * 66}px round 999px)` }}>
+          {opts.map((o) => (
+            <span key={o} className="w-[60px] py-1.5 text-center text-[12.5px] font-semibold" style={{ color: '#fff' }}>
+              {o}
+            </span>
+          ))}
+        </div>
       </div>
     </>
   )
@@ -351,7 +373,7 @@ function TilePlaylist({ lt }: { lt: number }) {
         const fill = p(lt, 0.45 + i * 0.22, 0.85 + i * 0.22)
         const done = fill >= 1
         return (
-          <div key={i} className="flex items-center gap-2 rounded-[12px] bg-white p-1.5 shadow-[0_2px_8px_rgba(26,13,4,0.08)]" style={{ opacity: p(lt, 0.05 + i * 0.09, 0.2 + i * 0.09), transform: `translateY(${(1 - k) * -26}px)` }}>
+          <div key={i} className="flex items-center gap-2 rounded-[12px] bg-[#FFFDF9] p-1.5 shadow-[0_2px_8px_rgba(26,13,4,0.08)]" style={{ opacity: p(lt, 0.05 + i * 0.09, 0.2 + i * 0.09), transform: `translateY(${(1 - k) * -26}px)` }}>
             <span className="w-5 text-center text-[11px] font-bold text-[#1a0d04]/40 tabular-nums">{String(i + 1).padStart(2, '0')}</span>
             <div className="aspect-video w-[46px] overflow-hidden rounded-[6px]">
               <Art kind={ARTS[i]} className="size-full" />
@@ -362,7 +384,7 @@ function TilePlaylist({ lt }: { lt: number }) {
                 <div className="h-full rounded-full bg-[#FF8A3D]" style={{ width: `${fill * 100}%` }} />
               </div>
             </div>
-            <span className="grid size-5 place-items-center rounded-full text-white" style={{ background: done ? '#16a34a' : 'transparent', transform: `scale(${done ? 1 + wobble(lt - 0.85 - i * 0.22, 0.4, 3) : 0})` }}>
+            <span className="grid size-5 place-items-center rounded-full text-white" style={{ background: done ? '#FF8A3D' : 'transparent', transform: `scale(${done ? 1 + wobble(lt - 0.85 - i * 0.22, 0.4, 3) : 0})` }}>
               <Icon name="check" size={12} strokeWidth={3} />
             </span>
           </div>
@@ -419,7 +441,7 @@ function TileFast({ lt }: { lt: number }) {
       <div className="absolute left-1/2 top-[26px] -translate-x-1/2">
         <Fox size={70} pose={happy} look={[0, done ? 0 : 6]} />
       </div>
-      <div className="absolute inset-x-4 top-[112px] rounded-[14px] bg-white p-2.5 shadow-[0_2px_10px_rgba(26,13,4,0.1)]">
+      <div className="absolute inset-x-4 top-[112px] rounded-[14px] bg-[#FFFDF9] p-2.5 shadow-[0_2px_10px_rgba(26,13,4,0.1)]" style={{ opacity: Math.min(lt >= 2.3 ? p(c, 0, 0.15) : 1, 1 - p(c, 2.05, 2.28)) }}>
         <div className="flex items-center gap-2">
           <div className="aspect-video w-[54px] overflow-hidden rounded-[6px]">
             <Art kind="dunes" className="size-full" />
@@ -428,13 +450,13 @@ function TileFast({ lt }: { lt: number }) {
             <div className="truncate text-[12px] font-semibold" style={{ color: INK }}>
               Dunas ao pôr do sol
             </div>
-            <div className="flex items-center gap-1 text-[11px] font-medium tabular-nums" style={{ color: done ? '#16a34a' : '#c25412' }}>
+            <div className="flex items-center gap-1 text-[11px] font-medium tabular-nums" style={{ color: done ? INK : '#c25412' }}>
               <Icon name="zap" size={11} /> {done ? 'Concluído' : `${(fill * 38.2).toFixed(1)} MB/s`}
             </div>
           </div>
         </div>
         <div className="mt-2 h-[5px] overflow-hidden rounded-full bg-[#1a0d04]/8">
-          <div className="h-full rounded-full" style={{ width: `${fill * 100}%`, background: done ? '#16a34a' : '#FF8A3D' }} />
+          <div className="h-full rounded-full" style={{ width: `${fill * 100}%`, background: '#FF8A3D' }} />
         </div>
       </div>
     </>
@@ -505,6 +527,12 @@ function SceneBento({ t }: { t: number }) {
         </div>
         {TILES.map((r, i) => {
           const f = fall(i)
+          // Profundidade de campo: o quadro em foco fica nítido; os vizinhos, desfocados e mais
+          // apagados (o olho vai para um lugar só e não lê textos cortados na borda).
+          const cx = (W / 2 - cam.tx) / cam.s
+          const cy = (H / 2 - cam.ty) / cam.s
+          const dist = Math.hypot(r.x + r.w / 2 - cx, r.y + r.h / 2 - cy) / 260
+          const away = clamp01(dist - 0.25) * (1 - open)
           return (
             <Tile
               key={i}
@@ -512,7 +540,7 @@ function SceneBento({ t }: { t: number }) {
               dark={i === 3 || i === 5}
               label={labels[i]}
               // Pintado como camada própria antes da queda: girar não força redesenhar (o que falhava).
-              style={{ transform: `translateY(${f.y}px) rotate(${f.r}deg)`, willChange: t > T.chaos - 0.6 ? 'transform' : undefined, opacity: t < T.tiles[i] - 0.32 && open === 0 ? 0 : 1 }}
+              style={{ transform: `translateY(${f.y}px) rotate(${f.r}deg)`, willChange: t > T.chaos - 0.6 ? 'transform' : undefined, opacity: t < T.tiles[i] - 0.32 && open === 0 ? 0 : 1 - 0.5 * away, filter: away > 0.02 ? `blur(${(away * 4).toFixed(2)}px)` : undefined }}
             >
               {tiles[i]}
             </Tile>
@@ -591,21 +619,14 @@ function SceneChaos({ t }: { t: number }) {
   const hit = exploded ? lerp(0, 0.35, eo(p(t, T.impact, T.impact + 0.7))) : 0
   const shake = exploded ? Math.exp(-se * 6) * 7 : 0
   const cam = `translate(${Math.sin(se * 60) * shake}px, ${Math.cos(se * 53) * shake}px) scale(${push + hit})`
-  const flash = p(t, T.flash, T.flash + 0.3)
+  // Mergulho: a câmera avança até o focinho (escuro) cobrir a tela, e o escuro vira o fundo do logo.
+  const dive = Math.exp(Math.log(140) * ei(p(t, T.flash - 0.2, T.logo)))
 
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: PAPER }}>
+      {/* Origem no focinho como ele está na tela, já com o avanço da câmera (medido nos quadros). */}
+      <div className="absolute inset-0" style={{ transformOrigin: '270.5px 638.8px', transform: `scale(${dive})` }}>
       <div className="absolute inset-0" style={{ transformOrigin: '270px 520px', transform: cam }}>
-        {/* contador */}
-        <div className="absolute inset-x-0 top-[112px] z-40 flex justify-center font-['Inter_Display'] text-[28px] font-bold tracking-[-0.02em] tabular-nums" style={{ color: exploded ? '#16a34a' : INK, opacity: p(t, T.chaos + 0.5, T.chaos + 0.8) }}>
-          <span className="rounded-full bg-white/90 px-5 py-1.5 shadow-[0_6px_20px_rgba(26,13,4,0.12)]">
-          {exploded ? (
-            <span style={{ display: 'inline-block', transform: `scale(${back(p(t, T.impact, T.impact + 0.4))})` }}>✓ {shown * 3} baixados</span>
-          ) : (
-            `+${shown * 3} links`
-          )}
-          </span>
-        </div>
         {ITEMS.map((it, i) => {
           if (tc < it.at) return null
           const s = tc - it.at
@@ -631,7 +652,7 @@ function SceneChaos({ t }: { t: number }) {
           const style: CSSProperties = { left: x, top: yy, transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`, opacity, filter: blur ? `blur(${blur}px)` : undefined, zIndex: front ? 30 : 5 }
           if (exploded && se < 0.5)
             return (
-              <span key={i} className="absolute grid size-9 place-items-center rounded-full bg-[#16a34a] text-white shadow-[0_6px_16px_rgba(22,163,74,.35)]" style={style}>
+              <span key={i} className="absolute grid size-9 place-items-center rounded-full bg-[#FF8A3D] text-white shadow-[0_6px_16px_rgba(255,138,61,.4)]" style={style}>
                 <Icon name="check" size={18} strokeWidth={3} />
               </span>
             )
@@ -651,8 +672,22 @@ function SceneChaos({ t }: { t: number }) {
           <Fox size={230} pose={pose} eyeScale={eyeScale} look={look} blink={blink} sx={sx} sy={sy} />
         </div>
       </div>
-      {/* branco na virada */}
-      <div className="absolute inset-0 bg-white" style={{ opacity: flash, zIndex: 50 }} />
+      </div>
+      {/* contador: fica fora da câmera, para não sair cortado quando ela avança */}
+      <div className="absolute inset-x-0 top-[112px] z-40 flex justify-center font-['Inter_Display'] text-[28px] font-bold tracking-[-0.02em] tabular-nums" style={{ color: INK, opacity: p(t, T.chaos + 0.5, T.chaos + 0.8) * (1 - p(t, T.impact + 0.55, T.impact + 0.8)) }}>
+        <span className="flex items-center gap-2 rounded-full bg-[#FFFDF9]/95 px-5 py-1.5 shadow-[0_6px_20px_rgba(26,13,4,0.12)]">
+          {exploded ? (
+            <span className="flex items-center gap-2" style={{ transform: `scale(${back(p(t, T.impact, T.impact + 0.4))})` }}>
+              <span className="grid size-7 place-items-center rounded-full bg-[#FF8A3D] text-white">
+                <Icon name="check" size={16} strokeWidth={3} />
+              </span>
+              {shown * 3} baixados
+            </span>
+          ) : (
+            `+${shown * 3} links`
+          )}
+        </span>
+      </div>
     </div>
   )
 }
@@ -677,7 +712,8 @@ function SceneLogo({ t }: { t: number }) {
   const b = p(t, T.logoBlink, T.logoBlink + 0.26)
   const blink = b <= 0 || b >= 1 ? 1 : b < 0.45 ? 1 - b / 0.45 : b < 0.55 ? 0 : (b - 0.55) / 0.45
   const beat = Math.exp(-Math.max(0, t - T.end) * 7) * (t >= T.end ? 1 : 0)
-  const whiteOut = 1 - p(t, T.logo, T.logo + 0.35)
+  // Entra a partir do escuro do focinho (o mergulho da cena anterior).
+  const inkIn = 1 - p(t, T.logo, T.logo + 0.4)
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#070708]">
       {/* o que o vidro reflete: brilho da marca, faixas de luz e pontos que passam por trás */}
@@ -699,7 +735,7 @@ function SceneLogo({ t }: { t: number }) {
           live
           tint={0.05}
           blur={0}
-          optics={{ bendMode: 'bezel', bendDepth: 0.55, refraction: 2.6, dispersion: 0.9, borderAlpha: 0.45, borderColor: '#ffffff', borderWidth: 1.2 } as never}
+          optics={{ bendMode: 'bezel', bendDepth: 0.55, refraction: 2.6, dispersion: 0.25, borderAlpha: 0.45, borderColor: '#ffffff', borderWidth: 1.2 } as never}
           className="absolute inset-0 rounded-[68px]"
         >
           <div className="absolute inset-[30px] overflow-hidden rounded-[44px] shadow-[inset_0_2px_14px_rgba(255,255,255,.45),inset_0_-14px_30px_rgba(120,30,0,.45),0_0_40px_rgba(255,138,61,.55)]" style={{ background: 'radial-gradient(90% 80% at 50% 20%, #FFC489 0%, #FF8A3D 45%, #E0561C 100%)' }}>
@@ -741,7 +777,7 @@ function SceneLogo({ t }: { t: number }) {
           <Icon name="github" size={15} /> github.com/DhionathanRibeiro/Fenec-Download
         </div>
       </div>
-      <div className="absolute inset-0 bg-white" style={{ opacity: whiteOut }} />
+      <div className="absolute inset-0" style={{ background: INK, opacity: inkIn }} />
     </div>
   )
 }
