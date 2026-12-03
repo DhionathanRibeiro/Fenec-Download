@@ -21,6 +21,8 @@ export type Settings = {
   fragments: number
   cookiesFrom: string
   autoUpdate: boolean
+  quickKey: string
+  runInBackground: boolean
 }
 
 export type MediaInfo = {
@@ -62,6 +64,7 @@ export type Job = {
   progress: Progress | null
   error?: string | null
   files?: string[]
+  fast?: boolean
 }
 
 export type HistoryItem = {
@@ -92,6 +95,11 @@ export type FenecApi = {
   updateYtdlp(): Promise<{ message: string; version: string | null }>
   info(url: string): Promise<MediaInfo>
   add(job: Record<string, unknown>): Promise<string>
+  quick(url: string, mode?: Mode): Promise<string>
+  quickHide(): Promise<void>
+  quickResize(height: number): Promise<void>
+  quickOpenApp(): Promise<void>
+  shortcutLabel(): Promise<string>
   pause(id: string): Promise<void>
   resume(id: string): Promise<void>
   remove(id: string): Promise<void>
@@ -114,6 +122,8 @@ export type FenecApi = {
   onInstallProgress(cb: (p: number) => void): Off
   onUpdateStatus(cb: (u: UpdateStatus) => void): Off
   onTheme(cb: (dark: boolean) => void): Off
+  onQuickShow(cb: (clipboardUrl: string) => void): Off
+  onShortcutError(cb: (label: string) => void): Off
 }
 
 declare global {

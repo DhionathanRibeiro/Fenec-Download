@@ -13,6 +13,8 @@
 ## Recursos
 
 - **Cole e baixe** — cole, arraste ou copie um link; o Fenec lê título, capa, duração e qualidades disponíveis.
+- **Download rápido** — o botão ⚡ (ou `Shift + Enter`) baixa direto na pasta padrão, sem analisar o link antes e sem embutir capa e metadados.
+- **Barra de download rápido no sistema** — `Ctrl/⌘ + Shift + Espaço` abre uma barra no meio da tela, como o Spotlight: cole o link e aperte `Enter`. O atalho pode ser trocado em Ajustes, e o Fenec continua na bandeja ao fechar a janela.
 - **Vídeo ou áudio** — MP4, MKV, WEBM ou MP3, M4A, OPUS, FLAC, WAV, até 4K.
 - **Cortar trecho** — baixe só o pedaço que você quer (ex.: de 1:20 até 2:05).
 - **Playlists** — baixe tudo ou só alguns itens (`1-5,8`).

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, nativeTheme, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, nativeTheme, Notification, globalShortcut, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -34,11 +34,16 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
   fragments: 4,
   cookiesFrom: '',
   autoUpdate: true,
+  quickKey: 'CommandOrControl+Shift+Space',
+  runInBackground: true,
 });
 const history = new JsonStore(path.join(DATA, 'history.json'), []);
 const ytdlp = new YtDlp(path.join(DATA, 'bin'));
 
 let win;
+let quickWin = null;
+let tray = null;
+let quitting = false;
 const queue = []; // jobs: { id, url, title, thumbnail, status, progress, ... }
 const running = new Map(); // id -> controller
 
@@ -80,10 +85,154 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.on('focus', checkClipboard);
+  win.on('closed', onMainClosed);
+  // Fechar a janela deixa o Fenec na bandeja: os downloads continuam e o atalho global segue ativo.
+  win.on('close', (e) => {
+    if (quitting || !settings.data.runInBackground) return;
+    e.preventDefault();
+    win.hide();
+    if (!settings.data.trayHintShown && Notification.isSupported()) {
+      settings.data.trayHintShown = true;
+      settings.save();
+      new Notification({ title: 'O Fenec continua aberto', body: `Ele fica na bandeja. ${keyLabel(settings.data.quickKey) || 'O atalho'} abre o download rápido.`, icon: ICON }).show();
+    }
+  });
+}
+
+function onMainClosed() {
+  // Sem "continuar na bandeja", fechar a janela encerra o app (a barra rápida escondida não segura).
+  if (!settings.data.runInBackground) {
+    quitting = true;
+    app.quit();
+  }
+}
+
+function showMain() {
+  if (!win || win.isDestroyed()) createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+// --------------------------------------------------- download rápido (atalho)
+// Uma barra no meio da tela, como o Spotlight: cola o link, Enter, e ele já baixa na pasta padrão.
+const QUICK_W = 720;
+function createQuick() {
+  quickWin = new BrowserWindow({
+    width: QUICK_W,
+    height: 180,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    title: 'Fenec · Download rápido',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  quickWin.setAlwaysOnTop(true, 'floating');
+  quickWin.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true });
+  if (isDev && process.env.VITE_DEV_SERVER_URL) quickWin.loadURL(`${process.env.VITE_DEV_SERVER_URL}#quick`);
+  else quickWin.loadFile(path.join(RENDERER, 'index.html'), { hash: 'quick' });
+  quickWin.on('blur', () => {
+    if (!isDev) quickWin.hide();
+  });
+  quickWin.on('closed', () => (quickWin = null));
+}
+
+async function toggleQuick() {
+  if (!quickWin) createQuick();
+  if (quickWin.isVisible() && quickWin.isFocused()) return quickWin.hide();
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const [, h] = quickWin.getSize();
+  quickWin.setBounds({ x: Math.round(area.x + (area.width - QUICK_W) / 2), y: Math.round(area.y + area.height * 0.2), width: QUICK_W, height: h });
+  const clip = await readClipboard();
+  const show = () => {
+    quickWin.show();
+    quickWin.focus();
+    quickWin.webContents.send('quick:show', /^https?:\/\/\S+$/i.test(clip) ? clip : '');
+  };
+  if (quickWin.webContents.isLoading()) quickWin.webContents.once('did-finish-load', show);
+  else show();
+}
+
+function keyLabel(accel) {
+  if (!accel) return '';
+  const mac = process.platform === 'darwin';
+  return accel
+    .replace('CommandOrControl', mac ? '⌘' : 'Ctrl')
+    .replace('Shift', mac ? '⇧' : 'Shift')
+    .replace('Alt', mac ? '⌥' : 'Alt')
+    .replace('Space', mac ? 'Espaço' : 'Espaço')
+    .split('+')
+    .join(mac ? '' : ' + ');
+}
+
+function registerShortcut() {
+  globalShortcut.unregisterAll();
+  const key = settings.data.quickKey;
+  if (!key) return true;
+  try {
+    return globalShortcut.register(key, toggleQuick);
+  } catch {
+    return false;
+  }
+}
+
+function createTray() {
+  if (tray) return;
+  const img = nativeImage.createFromPath(ICON).resize({ width: process.platform === 'darwin' ? 18 : 16, height: process.platform === 'darwin' ? 18 : 16 });
+  tray = new Tray(img);
+  tray.setToolTip('Fenec Download');
+  const menu = () =>
+    Menu.buildFromTemplate([
+      { label: 'Abrir o Fenec', click: showMain },
+      { label: 'Download rápido', accelerator: settings.data.quickKey || undefined, click: toggleQuick },
+      { type: 'separator' },
+      { label: 'Abrir pasta de downloads', click: () => shell.openPath(settings.data.folder) },
+      { type: 'separator' },
+      {
+        label: 'Sair',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]);
+  tray.setContextMenu(menu());
+  tray.on('click', showMain);
+  tray.refresh = () => tray.setContextMenu(menu());
 }
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  // A barra de download rápido também acompanha a fila.
+  if (quickWin && !quickWin.isDestroyed() && /^queue:/.test(channel)) quickWin.webContents.send(channel, payload);
+}
+
+// ---------------------------------------------------------- análise de link
+// Guarda as análises por 10 minutos e reaproveita a que já estiver em andamento: ao copiar um
+// link e voltar para o app, a análise começa antes mesmo de você colar.
+const infoCache = new Map();
+function getInfo(url) {
+  const hit = infoCache.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.promise;
+  const promise = ytdlp.info(url, { cookiesFrom: settings.data.cookiesFrom });
+  infoCache.set(url, { at: Date.now(), promise });
+  promise.catch(() => infoCache.delete(url));
+  if (infoCache.size > 30) infoCache.delete(infoCache.keys().next().value);
+  return promise;
 }
 
 // ---------------------------------------------------------- área de transf.
@@ -103,6 +252,7 @@ async function checkClipboard() {
   if (text && text !== lastClip && /^https?:\/\/\S+$/i.test(text)) {
     lastClip = text;
     send('clipboard:url', text);
+    if (ytdlp.isInstalled()) getInfo(text).catch(() => {});
   }
 }
 
@@ -139,6 +289,13 @@ function startJob(job) {
         lastEmit = now;
         send('queue:progress', { id: job.id, progress: p, status: job.status });
       }
+    },
+    meta(m) {
+      if (m.title && (job.fast || !job.title || job.title === job.url)) job.title = m.title;
+      if (m.thumb && !job.thumbnail) job.thumbnail = m.thumb;
+      if (m.site && !job.site) job.site = m.site;
+      if (m.uploader && !job.uploader) job.uploader = m.uploader;
+      emitQueue();
     },
     stage(stage) {
       if (job.status !== stage) {
@@ -201,23 +358,43 @@ function addToHistory(job) {
 
 function notify(job) {
   if (!settings.data.notifications || !Notification.isSupported()) return;
-  if (win && win.isFocused()) return;
+  if ((win && win.isFocused()) || (quickWin && quickWin.isVisible())) return;
   const n = new Notification({
     title: 'Download concluído',
     body: job.title,
     icon: ICON,
     silent: false,
   });
-  n.on('click', () => {
-    win.show();
-    win.focus();
-  });
+  n.on('click', showMain);
   n.show();
 }
 
 function setBadge() {
   const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length;
   if (process.platform === 'darwin' || process.platform === 'linux') app.setBadgeCount(active);
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function addJob(opts) {
+  const job = {
+    id: crypto.randomUUID(),
+    status: 'queued',
+    progress: null,
+    createdAt: Date.now(),
+    folder: settings.data.folder,
+    ...opts,
+  };
+  queue.push(job);
+  pump();
+  setBadge();
+  return job.id;
 }
 
 // -------------------------------------------------------------------- IPC
@@ -244,22 +421,38 @@ function registerIpc() {
     return { message: msg, version: await ytdlp.version() };
   });
 
-  ipcMain.handle('media:info', async (_e, url) => ytdlp.info(url, { cookiesFrom: settings.data.cookiesFrom }));
+  ipcMain.handle('media:info', async (_e, url) => getInfo(url));
 
-  ipcMain.handle('queue:add', (_e, opts) => {
-    const job = {
-      id: crypto.randomUUID(),
-      status: 'queued',
-      progress: null,
-      createdAt: Date.now(),
-      folder: settings.data.folder,
-      ...opts,
-    };
-    queue.push(job);
-    pump();
-    setBadge();
-    return job.id;
+  ipcMain.handle('queue:add', (_e, opts) => addJob(opts));
+
+  // Download rápido: sem analisar antes, sem capa/metadados, direto na pasta padrão.
+  ipcMain.handle('queue:quick', async (_e, { url, mode }) => {
+    if (!ytdlp.isInstalled()) await ytdlp.install();
+    const audio = (mode || settings.data.defaultMode) === 'audio';
+    return addJob({
+      url,
+      title: url,
+      thumbnail: null,
+      site: hostOf(url),
+      isPlaylist: false,
+      mode: audio ? 'audio' : 'video',
+      quality: audio ? null : settings.data.videoQuality,
+      format: audio ? settings.data.audioFormat : settings.data.videoFormat,
+      fast: true,
+    });
   });
+
+  ipcMain.handle('quick:hide', () => quickWin && quickWin.hide());
+  ipcMain.handle('quick:resize', (_e, height) => {
+    if (!quickWin) return;
+    const [w] = quickWin.getSize();
+    quickWin.setSize(w, Math.max(80, Math.min(600, Math.round(height))));
+  });
+  ipcMain.handle('quick:open-app', () => {
+    if (quickWin) quickWin.hide();
+    showMain();
+  });
+  ipcMain.handle('shortcut:label', () => keyLabel(settings.data.quickKey));
 
   ipcMain.handle('queue:pause', (_e, id) => {
     const c = running.get(id);
@@ -318,6 +511,12 @@ function registerIpc() {
       if (process.platform !== 'darwin' && win.setTitleBarOverlay) win.setTitleBarOverlay(themeColors());
     }
     if ('concurrency' in patch) pump();
+    if ('quickKey' in patch) {
+      if (!registerShortcut()) {
+        send('shortcut:error', keyLabel(settings.data.quickKey));
+      }
+      tray?.refresh?.();
+    }
     return settings.data;
   });
 
@@ -384,28 +583,28 @@ async function checkForUpdates(manual = false) {
 }
 
 // ------------------------------------------------------------------ boot
-app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
-});
+app.on('second-instance', showMain);
 
 app.whenReady().then(() => {
   registerIpc();
   createWindow();
+  createTray();
+  registerShortcut();
+  // A barra rápida fica carregada (escondida) para abrir na hora.
+  if (settings.data.quickKey) setTimeout(() => !quickWin && createQuick(), 1500);
   setupUpdater();
   if (settings.data.autoUpdate) setTimeout(() => checkForUpdates(false), 4000);
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   for (const c of running.values()) c.cancel();
 });
 
+app.on('will-quit', () => globalShortcut.unregisterAll());
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin' && !settings.data.runInBackground) app.quit();
 });
 
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
-});
+app.on('activate', showMain);

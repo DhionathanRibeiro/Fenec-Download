@@ -6,10 +6,50 @@ const path = require('path');
 
 const RELEASE_BASE = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/';
 
-function binaryName() {
-  if (process.platform === 'win32') return 'yt-dlp.exe';
-  if (process.platform === 'darwin') return 'yt-dlp_macos';
-  return process.arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux';
+// No Windows e no macOS usamos a versão "em pasta" (onedir) do yt-dlp. A versão de arquivo único
+// se descompacta numa pasta temporária a cada execução, o que custa segundos em cada análise e
+// em cada download (e o antivírus ainda verifica tudo de novo).
+function asset() {
+  if (process.platform === 'win32') {
+    const name = process.arch === 'arm64' ? 'yt-dlp_win_arm64.zip' : process.arch === 'ia32' ? 'yt-dlp_win_x86.zip' : 'yt-dlp_win.zip';
+    return { name, zip: true, exe: 'yt-dlp.exe' };
+  }
+  if (process.platform === 'darwin') return { name: 'yt-dlp_macos.zip', zip: true, exe: 'yt-dlp_macos' };
+  return { name: process.arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux', zip: false };
+}
+
+function run(cmd, args) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { windowsHide: true, stdio: 'ignore' });
+    p.on('error', reject);
+    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${path.basename(cmd)} saiu com código ${code}`))));
+  });
+}
+
+async function unzip(zip, dir) {
+  if (process.platform === 'darwin') return run('ditto', ['-x', '-k', zip, dir]);
+  // Windows 10+ traz o tar (bsdtar), que abre .zip; o PowerShell fica de reserva.
+  const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  try {
+    await run(tar, ['-xf', zip, '-C', dir]);
+  } catch {
+    await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${dir}' -Force`]);
+  }
+}
+
+// Encerra o yt-dlp e tudo o que ele abriu (ffmpeg, o processo filho do próprio yt-dlp, o
+// runtime JavaScript). Só matar o processo principal deixava o download correndo em segundo plano.
+function killTree(proc) {
+  if (!proc || !proc.pid || proc.exitCode !== null) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => proc.kill());
+  } else {
+    try {
+      process.kill(-proc.pid, 'SIGKILL');
+    } catch {
+      proc.kill('SIGKILL');
+    }
+  }
 }
 
 function ffmpegPath() {
@@ -27,7 +67,8 @@ function ffmpegPath() {
 class YtDlp {
   constructor(binDir) {
     this.binDir = binDir;
-    this.bin = path.join(binDir, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+    this.asset = asset();
+    this.bin = this.asset.zip ? path.join(binDir, 'yt-dlp', this.asset.exe) : path.join(binDir, 'yt-dlp');
     this.ffmpeg = ffmpegPath();
   }
 
@@ -38,10 +79,10 @@ class YtDlp {
   async install(onProgress = () => {}) {
     const { net } = require('electron');
     fs.mkdirSync(this.binDir, { recursive: true });
-    const res = await net.fetch(RELEASE_BASE + binaryName());
+    const res = await net.fetch(RELEASE_BASE + this.asset.name);
     if (!res.ok) throw new Error(`Falha ao baixar o yt-dlp (HTTP ${res.status})`);
     const total = Number(res.headers.get('content-length')) || 0;
-    const tmp = `${this.bin}.download`;
+    const tmp = path.join(this.binDir, this.asset.zip ? 'yt-dlp.zip.download' : 'yt-dlp.download');
     const out = fs.createWriteStream(tmp);
     const reader = res.body.getReader();
     let received = 0;
@@ -53,8 +94,44 @@ class YtDlp {
       if (total) onProgress(received / total);
     }
     await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
-    fs.renameSync(tmp, this.bin);
-    if (process.platform !== 'win32') fs.chmodSync(this.bin, 0o755);
+    if (!this.asset.zip) {
+      fs.renameSync(tmp, this.bin);
+      fs.chmodSync(this.bin, 0o755);
+      return;
+    }
+    // Extrai numa pasta nova e só então troca pela atual.
+    const fresh = path.join(this.binDir, 'yt-dlp.new');
+    const dir = path.dirname(this.bin);
+    fs.rmSync(fresh, { recursive: true, force: true });
+    fs.mkdirSync(fresh, { recursive: true });
+    try {
+      await unzip(tmp, fresh);
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+    if (!fs.existsSync(path.join(fresh, this.asset.exe))) throw new Error('O pacote do yt-dlp veio incompleto.');
+    if (process.platform !== 'win32') fs.chmodSync(path.join(fresh, this.asset.exe), 0o755);
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      fs.rmSync(fresh, { recursive: true, force: true });
+      throw new Error('Termine os downloads em andamento e tente de novo.');
+    }
+    fs.renameSync(fresh, dir);
+    // A versão antiga, de arquivo único, não é mais usada.
+    fs.rmSync(path.join(this.binDir, 'yt-dlp.exe'), { force: true });
+  }
+
+  // Versão mais recente publicada, lida do redirecionamento de /releases/latest.
+  async latestVersion() {
+    const { net } = require('electron');
+    try {
+      const res = await net.fetch('https://github.com/yt-dlp/yt-dlp/releases/latest', { redirect: 'manual' });
+      const loc = res.headers.get('location') || '';
+      return (/\/tag\/([^/?#]+)/.exec(loc) || [])[1] || null;
+    } catch {
+      return null;
+    }
   }
 
   run(args, { timeout = 0 } = {}) {
@@ -63,7 +140,7 @@ class YtDlp {
       let stdout = '';
       let stderr = '';
       let timer;
-      if (timeout) timer = setTimeout(() => proc.kill(), timeout);
+      if (timeout) timer = setTimeout(() => killTree(proc), timeout);
       proc.stdout.on('data', (d) => (stdout += d));
       proc.stderr.on('data', (d) => (stderr += d));
       proc.on('error', reject);
@@ -85,8 +162,15 @@ class YtDlp {
   }
 
   async update() {
-    const out = await this.run(['-U'], { timeout: 120000 });
-    return out.trim().split('\n').pop();
+    if (!this.asset.zip) {
+      const out = await this.run(['-U'], { timeout: 120000 });
+      return out.trim().split('\n').pop();
+    }
+    // A versão em pasta não se atualiza sozinha: baixamos a nova quando houver.
+    const [current, latest] = await Promise.all([this.version(), this.latestVersion()]);
+    if (current && latest && current === latest) return `Você já tem a versão mais recente (${current}).`;
+    await this.install();
+    return `Atualizado para a versão ${await this.version()}.`;
   }
 
   async info(url, { cookiesFrom } = {}) {
@@ -105,6 +189,12 @@ class YtDlp {
     const files = [];
 
     const handleLine = (line) => {
+      const meta = /^FENEC(TITLE|THUMB|SITE|UPLOADER)\|(.*)$/.exec(line);
+      if (meta) {
+        const value = meta[2].trim();
+        if (value && value !== 'NA' && handlers.meta) handlers.meta({ [meta[1].toLowerCase()]: value });
+        return;
+      }
       if (line.startsWith('FENEC|')) {
         const [, downloaded, total, estimate, speed, eta, index, count] = line.split('|');
         const t = num(total) || num(estimate);
@@ -142,19 +232,27 @@ class YtDlp {
         else stderr = (stderr + line + '\n').slice(-8000);
       });
     });
-    proc.on('error', (err) => handlers.done(err));
+    // `done` só vale uma vez: ao cancelar respondemos na hora, sem esperar o processo fechar.
+    let finished = false;
+    const done = (...a) => {
+      if (finished) return;
+      finished = true;
+      handlers.done(...a);
+    };
+    proc.on('error', (err) => done(err));
     proc.on('close', (code, signal) => {
       if (buffer) handleLine(buffer);
       if (errBuffer) stderr += errBuffer;
-      if (signal || proc.killedByUser) return handlers.done(null, { cancelled: true, files });
-      if (code === 0) return handlers.done(null, { files });
-      handlers.done(new Error(cleanError(stderr) || `Falha no download (código ${code})`));
+      if (signal || proc.killedByUser) return done(null, { cancelled: true, files });
+      if (code === 0) return done(null, { files });
+      done(new Error(cleanError(stderr) || `Falha no download (código ${code})`));
     });
 
     return {
       cancel() {
         proc.killedByUser = true;
-        proc.kill();
+        killTree(proc);
+        done(null, { cancelled: true, files });
       },
     };
   }
@@ -169,6 +267,8 @@ function runtimeArgs() {
 function spawnYtdlp(bin, args) {
   return spawn(bin, [...runtimeArgs(), ...args], {
     windowsHide: true,
+    // Fora do Windows o yt-dlp ganha um grupo de processos próprio, para o cancelar encerrar todos.
+    detached: process.platform !== 'win32',
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PYTHONIOENCODING: 'utf-8' },
   });
 }
@@ -223,6 +323,15 @@ function buildArgs(job, settings, ffmpeg) {
     'download:FENEC|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.playlist_index)s|%(info.n_entries)s',
     '--print',
     'after_move:FENECFILE|%(filepath)s',
+    // Título, capa e site chegam durante o download: o download rápido nem analisa o link antes.
+    '--print',
+    'before_dl:FENECTITLE|%(title)s',
+    '--print',
+    'before_dl:FENECTHUMB|%(thumbnail)s',
+    '--print',
+    'before_dl:FENECSITE|%(extractor_key)s',
+    '--print',
+    'before_dl:FENECUPLOADER|%(uploader,channel)s',
     '-P',
     job.folder || settings.folder,
   ];
@@ -247,16 +356,19 @@ function buildArgs(job, settings, ffmpeg) {
     const container = job.format || 'mp4';
     if (container === 'mp4') args.push('-S', 'vcodec:h264,res,acodec:m4a');
     args.push('--merge-output-format', container);
-    if (job.subtitles) {
+    if (job.subtitles && !job.fast) {
       args.push('--write-subs', '--sub-langs', settings.subtitleLangs || 'pt.*,en.*', '--embed-subs');
     }
   }
 
-  if (job.embedMeta !== false) args.push('--embed-metadata');
-  if (job.embedThumbnail) args.push('--embed-thumbnail');
-  if (job.sponsorblock) args.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction');
+  // Download rápido: nada de passadas extras do ffmpeg (capa, metadados, cortes) e mais conexões.
+  if (!job.fast) {
+    if (job.embedMeta !== false) args.push('--embed-metadata');
+    if (job.embedThumbnail) args.push('--embed-thumbnail');
+    if (job.sponsorblock) args.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction');
+  }
 
-  if (job.trimStart || job.trimEnd) {
+  if (!job.fast && (job.trimStart || job.trimEnd)) {
     const start = job.trimStart || '0';
     const end = job.trimEnd || 'inf';
     args.push('--download-sections', `*${start}-${end}`, '--force-keyframes-at-cuts');
@@ -264,10 +376,11 @@ function buildArgs(job, settings, ffmpeg) {
 
   if (settings.rateLimit) args.push('-r', settings.rateLimit);
   if (settings.cookiesFrom) args.push('--cookies-from-browser', settings.cookiesFrom);
-  if (settings.fragments > 1) args.push('-N', String(settings.fragments));
+  const fragments = job.fast ? Math.max(8, Number(settings.fragments) || 1) : Number(settings.fragments) || 1;
+  if (fragments > 1) args.push('-N', String(fragments));
 
   args.push('--', job.url);
   return args;
 }
 
-module.exports = { YtDlp, buildArgs, summarize };
+module.exports = { YtDlp, buildArgs, summarize, killTree };

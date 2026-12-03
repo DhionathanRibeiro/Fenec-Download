@@ -5,6 +5,14 @@ import { notify, PageHead, useApp } from '../App'
 import { Button, Segmented, Select, Surface, Switch } from '../ui'
 import { ALL_HEIGHTS } from './Home'
 
+const MAC = navigator.userAgent.includes('Mac')
+const QUICK_KEYS: [string, string][] = [
+  ['CommandOrControl+Shift+Space', MAC ? '⌘ ⇧ Espaço' : 'Ctrl + Shift + Espaço'],
+  ['Alt+Shift+F', MAC ? '⌥ ⇧ F' : 'Alt + Shift + F'],
+  ['CommandOrControl+Alt+D', MAC ? '⌘ ⌥ D' : 'Ctrl + Alt + D'],
+  ['', 'Desativado'],
+]
+
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -95,6 +103,13 @@ export function SettingsView() {
         </Row>
         {sw('clipboardWatch', 'Detectar links copiados', 'Sugere baixar ao copiar um link e voltar ao app.')}
         {sw('notifications', 'Notificações', 'Avisa quando um download termina em segundo plano.')}
+      </Group>
+
+      <Group title="Download rápido">
+        <Row title="Atalho no sistema" desc="Abre uma barra no meio da tela: cole o link, Enter e pronto.">
+          {select('quickKey', 'Atalho', QUICK_KEYS)}
+        </Row>
+        {sw('runInBackground', 'Continuar na bandeja ao fechar', 'Os downloads e o atalho seguem funcionando com a janela fechada.')}
       </Group>
 
       <Group title="Padrões de download">

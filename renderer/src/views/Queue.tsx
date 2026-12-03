@@ -3,6 +3,7 @@ import { memo, useState } from 'react'
 import { fenec, type Job } from '../api'
 import { Empty, PageHead, useApp } from '../App'
 import { fmtBytes, fmtDuration } from '../format'
+import { Icon } from '../icons'
 import { Button, IconButton, ProgressBar, Surface } from '../ui'
 
 const STATUS: Record<Job['status'], string> = {
@@ -31,7 +32,11 @@ function details(job: Job): string[] {
       p.eta ? `${fmtDuration(p.eta)} restantes` : p.total ? fmtBytes(p.total) : '',
     ].filter(Boolean)
   }
-  if (job.status === 'done') return [job.isPlaylist ? `${job.files?.length ?? 0} arquivos` : job.format.toUpperCase()]
+  if (job.status === 'done') {
+    // O tipo real do arquivo salvo (um site só de áudio pode entregar .m4a mesmo pedindo vídeo).
+    const ext = job.files?.length ? /\.([a-z0-9]+)$/i.exec(job.files[job.files.length - 1])?.[1] : null
+    return [job.isPlaylist ? `${job.files?.length ?? 0} arquivos` : (ext || job.format).toUpperCase()]
+  }
   if (job.status === 'error') return [job.error ?? '']
   return [job.mode === 'audio' ? `Áudio ${job.format.toUpperCase()}` : `Vídeo ${job.quality === 'best' ? 'máx.' : `${job.quality}p`}`]
 }
@@ -63,6 +68,7 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }) {
           {job.title}
         </div>
         <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--fg-3)] tabular-nums">
+          {job.fast && <Icon name="zap" size={12} className="shrink-0 text-fenec" aria-label="Download rápido" />}
           <span className={`shrink-0 font-medium ${STATUS_COLOR[job.status] ?? ''}`}>{STATUS[job.status]}</span>
           {details(job).map((d, i) => (
             <span key={i} className="flex min-w-0 items-center gap-1.5">

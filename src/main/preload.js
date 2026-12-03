@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld('fenec', {
   updateYtdlp: () => ipcRenderer.invoke('ytdlp:update'),
   info: (url) => ipcRenderer.invoke('media:info', url),
   add: (job) => ipcRenderer.invoke('queue:add', job),
+  quick: (url, mode) => ipcRenderer.invoke('queue:quick', { url, mode }),
+  quickHide: () => ipcRenderer.invoke('quick:hide'),
+  quickResize: (h) => ipcRenderer.invoke('quick:resize', h),
+  quickOpenApp: () => ipcRenderer.invoke('quick:open-app'),
+  shortcutLabel: () => ipcRenderer.invoke('shortcut:label'),
   pause: (id) => ipcRenderer.invoke('queue:pause', id),
   resume: (id) => ipcRenderer.invoke('queue:resume', id),
   remove: (id) => ipcRenderer.invoke('queue:remove', id),
@@ -34,4 +39,6 @@ contextBridge.exposeInMainWorld('fenec', {
   onInstallProgress: on('ytdlp:install-progress'),
   onUpdateStatus: on('update:status'),
   onTheme: on('theme:changed'),
+  onQuickShow: on('quick:show'),
+  onShortcutError: on('shortcut:error'),
 });

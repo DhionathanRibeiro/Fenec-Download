@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { fenec, type MediaInfo, type Mode } from '../api'
-import { notify, useApp } from '../App'
+import { NavRow, notify, useApp } from '../App'
 import { fmtDuration, qualityBadge } from '../format'
 import { Icon } from '../icons'
 import { Button, IconButton, Segmented, SectionTitle, Surface, Toggle } from '../ui'
@@ -30,7 +30,7 @@ type Opts = {
 }
 
 export function Home() {
-  const { home, analyze, queue, go } = useApp()
+  const { home, analyze, quick, queue, go } = useApp()
   const [text, setText] = useState(home.url)
   const input = useRef<HTMLInputElement>(null)
   const busy = home.loading || !!home.info || !!home.error
@@ -61,6 +61,13 @@ export function Home() {
           onSubmit={(e) => {
             e.preventDefault()
             analyze(text)
+          }}
+          onKeyDown={(e) => {
+            // Shift+Enter: download rápido, sem abrir as opções.
+            if (e.key === 'Enter' && e.shiftKey && text.trim()) {
+              e.preventDefault()
+              quick(text).then((ok) => ok && setText(''))
+            }
           }}
         >
           <GlassCard className="flex h-[52px] items-center gap-2 rounded-full pr-1.5 pl-4 text-left">
@@ -93,14 +100,28 @@ export function Home() {
               Colar
             </Button>
           )}
+          {text.trim() && (
+            <GlassButton
+              size="sm"
+              title="Download rápido: direto na pasta, sem capa nem metadados (Shift+Enter)"
+              onClick={() => quick(text).then((ok) => ok && setText(''))}
+              icon={<Icon name="zap" size={15} className="shrink-0" />}
+              iconPosition="start"
+              className="!h-9 !px-3.5 !text-[13px] !font-medium"
+            >
+              Rápido
+            </GlassButton>
+          )}
           <GlassButton type="submit" material="tinted" aria-label="Analisar" disabled={!text.trim()} className="w-10 !px-0 bg-fenec text-white dark:text-fenec-ink">
             <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </GlassButton>
           </GlassCard>
         </form>
 
+        <NavRow className="rise mt-5" />
+
         {!busy && (
-          <div className="rise mt-5 flex flex-wrap justify-center gap-1.5">
+          <div className="rise mt-7 flex flex-wrap justify-center gap-1.5 opacity-80">
             {SITES.map((s) => (
               <span key={s} className="rounded-full bg-[var(--fill)] px-2.5 py-1 text-xs text-[var(--fg-2)]">
                 {s}
@@ -110,7 +131,7 @@ export function Home() {
         )}
       </div>
 
-      {home.loading && <Skeleton />}
+      {home.loading && <Skeleton onQuick={() => quick(home.url)} />}
       {home.error && <ErrorCard message={home.error} retry={() => analyze(home.url)} />}
       {home.info && <MediaCard key={home.info.url} info={home.info} />}
 
@@ -136,16 +157,32 @@ export function Home() {
   )
 }
 
-function Skeleton() {
+function Skeleton({ onQuick }: { onQuick: () => void }) {
+  // Se a análise demorar, dá para pular direto para o download rápido.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 2500)
+    return () => clearTimeout(t)
+  }, [])
   return (
-    <Surface className="flex gap-4 p-4">
-      <div className="sk aspect-video w-[200px] shrink-0 rounded-xl" />
-      <div className="grid flex-1 content-center gap-2.5">
-        <div className="sk h-4 w-[85%]" />
-        <div className="sk h-4 w-[55%]" />
-        <div className="sk mt-1.5 h-3 w-[30%]" />
-      </div>
-    </Surface>
+    <div className="grid gap-3">
+      <Surface className="flex gap-4 p-4">
+        <div className="sk aspect-video w-[200px] shrink-0 rounded-xl" />
+        <div className="grid flex-1 content-center gap-2.5">
+          <div className="sk h-4 w-[85%]" />
+          <div className="sk h-4 w-[55%]" />
+          <div className="sk mt-1.5 h-3 w-[30%]" />
+        </div>
+      </Surface>
+      {slow && (
+        <div className="rise flex items-center justify-center gap-3 text-[13px] text-[var(--fg-3)]">
+          Demorando? Baixe direto na pasta, sem escolher opções.
+          <Button icon="zap" size="sm" onClick={onQuick}>
+            Download rápido
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -311,7 +348,7 @@ function MediaCard({ info }: { info: MediaInfo }) {
       {/* Barra de ação flutuante, de vidro, como as barras de ferramentas da Apple.
           Vai direto para o <body>: um ancestral animado prenderia o position: fixed. */}
       {createPortal(
-      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center pl-[88px]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center">
         <GlassCard className="rise pointer-events-auto flex max-w-[640px] items-center gap-2 rounded-full p-1.5 pl-2">
           <Button
             kind="plain"

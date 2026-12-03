@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { GlassStyles } from '@/components/liquid-glass/glass-layer'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toast'
-import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Settings, type UpdateStatus } from './api'
+import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Mode, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
 import { ProgressBar } from './ui'
 export { ProgressBar }
@@ -35,6 +35,7 @@ type Ctx = {
   home: HomeState
   setHome: (h: HomeState) => void
   analyze: (url: string) => Promise<void>
+  quick: (url: string, mode?: Mode) => Promise<boolean>
   ensureEngine: () => Promise<void>
 }
 
@@ -45,7 +46,13 @@ const NAV: { view: View; icon: IconName; label: string }[] = [
   { view: 'home', icon: 'download', label: 'Baixar' },
   { view: 'queue', icon: 'layers', label: 'Downloads' },
   { view: 'history', icon: 'clock', label: 'Histórico' },
+  { view: 'settings', icon: 'settings', label: 'Ajustes' },
 ]
+
+const normalizeUrl = (raw: string) => {
+  const url = raw.trim()
+  return !url || /^https?:\/\//i.test(url) ? url : `https://${url}`
+}
 
 export function App() {
   const [ready, setReady] = useState(false)
@@ -62,6 +69,9 @@ export function App() {
   const [home, setHome] = useState<HomeState>({ url: '', loading: false, info: null, error: null })
   const [setup, setSetup] = useState<{ show: boolean; progress: number; error: string | null }>({ show: false, progress: 0, error: null })
   const [dragging, setDragging] = useState(false)
+  // Abertura: o logo aparece primeiro e some numa transição leve para dentro do app.
+  const [splash, setSplash] = useState<'in' | 'out' | 'gone'>('in')
+  const bootAt = useRef(performance.now())
   const homeUrl = useRef('')
   const engine = useRef<Promise<void> | null>(null)
   const installedRef = useRef(false)
@@ -95,9 +105,8 @@ export function App() {
 
   const analyze = useCallback(
     async (raw: string) => {
-      let url = raw.trim()
+      const url = normalizeUrl(raw)
       if (!url) return
-      if (!/^https?:\/\//i.test(url)) url = `https://${url}`
       homeUrl.current = url
       setView('home')
       setHome({ url, loading: true, info: null, error: null })
@@ -107,6 +116,26 @@ export function App() {
         if (homeUrl.current === url) setHome({ url, loading: false, info, error: null })
       } catch (err) {
         if (homeUrl.current === url) setHome({ url, loading: false, info: null, error: friendlyError(err) })
+      }
+    },
+    [ensureEngine],
+  )
+
+  // Download rápido: sem análise, sem capa nem metadados, direto na pasta padrão.
+  const quick = useCallback(
+    async (raw: string, mode?: Mode) => {
+      const url = normalizeUrl(raw)
+      if (!url) return false
+      try {
+        await ensureEngine()
+        await fenec.quick(url, mode)
+        homeUrl.current = ''
+        setHome({ url: '', loading: false, info: null, error: null })
+        notify.success('Download rápido iniciado', { description: url, action: { label: 'Ver', onAction: () => setView('queue') } })
+        return true
+      } catch (err) {
+        notify.error('Não foi possível baixar', { description: friendlyError(err) })
+        return false
       }
     },
     [ensureEngine],
@@ -137,6 +166,9 @@ export function App() {
       ),
       fenec.onHistory(setHistory),
       fenec.onTheme(setSystemDark),
+      fenec.onShortcutError((label) =>
+        notify.error('Atalho indisponível', { description: `${label} já está em uso por outro programa. Escolha outro em Ajustes.`, duration: 10000 }),
+      ),
       fenec.onInstallProgress((p) => setSetup((s) => ({ ...s, progress: p }))),
       fenec.onUpdateStatus((u) => {
         setUpdate(u)
@@ -205,6 +237,18 @@ export function App() {
     window.scrollTo(0, 0)
   }, [view])
 
+  useEffect(() => {
+    if (!ready) return
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const wait = Math.max(0, (reduce ? 300 : 1150) - (performance.now() - bootAt.current))
+    const a = setTimeout(() => setSplash('out'), wait)
+    const b = setTimeout(() => setSplash('gone'), wait + (reduce ? 200 : 650))
+    return () => {
+      clearTimeout(a)
+      clearTimeout(b)
+    }
+  }, [ready])
+
   const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length
 
   const ctx = useMemo<Ctx>(
@@ -228,12 +272,13 @@ export function App() {
         setHome(h)
       },
       analyze,
+      quick,
       ensureEngine,
     }),
-    [settings, save, queue, history, version, ytdlpVersion, update, dark, view, home, analyze, ensureEngine],
+    [settings, save, queue, history, version, ytdlpVersion, update, dark, view, home, analyze, quick, ensureEngine],
   )
 
-  if (!ready) return <div className="h-full bg-[var(--bg)]" />
+  if (!ready) return <Splash leaving={false} />
 
   return (
     <AppCtx.Provider value={ctx}>
@@ -250,20 +295,10 @@ export function App() {
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
         </header>
 
-        <nav aria-label="Navegação" className="fixed top-11 bottom-0 left-0 z-30 flex w-[88px] flex-col items-center pt-2 pb-5">
-          {/* Navegação: botões de vidro soltos, sem barra por trás. */}
-          <div className="flex h-full flex-col items-center gap-2.5">
-            {NAV.map((n) => (
-              <NavButton key={n.view} icon={n.icon} label={n.label} active={view === n.view} onClick={() => setView(n.view)} badge={n.view === 'queue' ? active : 0} />
-            ))}
-            <div className="flex-1" />
-            <NavButton icon={dark ? 'sun' : 'moon'} label={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} />
-            <NavButton icon="settings" label="Ajustes" active={view === 'settings'} onClick={() => setView('settings')} />
-          </div>
-        </nav>
-
-        <main className="min-h-screen pt-11 pl-[88px]">
+        <main className={`min-h-screen pt-11 ${splash !== 'in' ? 'app-enter' : ''}`}>
           <div key={view} className="fade px-10 pt-4 pb-28">
+            {/* Na tela inicial os botões ficam logo abaixo do link; nas outras, no topo. */}
+            {view !== 'home' && <NavRow className="mb-8" />}
             {view === 'home' && <Home />}
             {view === 'queue' && <Queue />}
             {view === 'history' && <History />}
@@ -273,6 +308,8 @@ export function App() {
       </div>
 
       <GlassToaster toaster={notify} gather={false} side="bottom" align="end" title="Avisos" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
+
+      {splash !== 'gone' && <Splash leaving={splash === 'out'} />}
 
       {setup.show && !installed && <Setup progress={setup.progress} error={setup.error} retry={() => ensureEngine().catch(() => {})} />}
 
@@ -285,34 +322,56 @@ export function App() {
   )
 }
 
-function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName; label: string; active?: boolean; onClick: () => void; badge?: number }) {
-  // Ativo: vidro tingido de laranja. Os demais: vidro claro.
+// Navegação: botões de vidro soltos, com nome, que ficam abaixo do campo de link.
+export function NavRow({ className = '' }: { className?: string }) {
+  const { view, go, queue, dark, save } = useApp()
+  const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length
   return (
-    <span className="group relative">
-      <GlassButton
-        key={active ? 'on' : 'off'}
-        material={active ? 'tinted' : 'clear'}
-        size="lg"
-        aria-label={label}
-        aria-current={active ? 'page' : undefined}
-        onClick={onClick}
-        className={`w-12 !px-0 ${active ? 'bg-fenec text-white dark:text-fenec-ink' : ''}`}
-      >
-        <Icon name={icon} size={20} strokeWidth={active ? 2.1 : 1.75} className="shrink-0" />
+    <nav aria-label="Navegação" className={`flex flex-wrap items-center justify-center gap-2 ${className}`}>
+      {NAV.filter((n) => n.view !== 'home' || view !== 'home').map((n) => (
+        <NavButton key={n.view} icon={n.icon} label={n.label} active={view === n.view} onClick={() => go(n.view)} badge={n.view === 'queue' ? active : 0} />
+      ))}
+      <GlassButton size="md" aria-label={dark ? 'Tema claro' : 'Tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} className="w-10 !px-0">
+        <Icon name={dark ? 'sun' : 'moon'} size={17} className="shrink-0" />
       </GlassButton>
-      {badge > 0 && (
-        <span className="pointer-events-none absolute -top-1 -right-1 z-10 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-fenec px-1 text-[10px] font-semibold text-white tabular-nums ring-2 ring-[var(--bg)]">
-          {badge}
-        </span>
-      )}
-      <span className="pointer-events-none absolute top-1/2 left-[60px] z-30 -translate-x-1 -translate-y-1/2 rounded-lg bg-[var(--fg)] px-2.5 py-1 text-xs font-medium whitespace-nowrap text-[var(--bg)] opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100">
-        {label}
-      </span>
-    </span>
+    </nav>
   )
 }
 
-// Fundo: um brilho estático e suave, só para o vidro da barra lateral ter cor por trás.
+function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName; label: string; active?: boolean; onClick: () => void; badge?: number }) {
+  // Ativo: vidro tingido de laranja. Os demais: vidro claro.
+  return (
+    <GlassButton
+      key={active ? 'on' : 'off'}
+      material={active ? 'tinted' : 'clear'}
+      size="md"
+      aria-current={active ? 'page' : undefined}
+      onClick={onClick}
+      icon={<Icon name={icon} size={16} strokeWidth={active ? 2.1 : 1.75} className="shrink-0" />}
+      iconPosition="start"
+      className={`!px-4 !text-[13px] !font-medium ${active ? 'bg-fenec text-white dark:text-fenec-ink' : ''}`}
+    >
+      {label}
+      {badge > 0 && (
+        <span className={`ml-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-semibold tabular-nums ${active ? 'bg-white/90 text-[#c25412]' : 'bg-fenec text-white'}`}>{badge}</span>
+      )}
+    </GlassButton>
+  )
+}
+
+function Splash({ leaving }: { leaving: boolean }) {
+  return (
+    <div aria-hidden className={`splash ${leaving ? 'splash-out' : ''}`}>
+      <div className="splash-glow" />
+      <div className="splash-inner">
+        <img src="assets/logo.svg" alt="" className="splash-logo" />
+        <div className="splash-name">Fenec Download</div>
+      </div>
+    </div>
+  )
+}
+
+// Fundo: um brilho estático e suave, para o vidro dos botões ter cor por trás.
 // Sem animação: tudo o que se move atrás do vidro obriga a redesenhá-lo.
 function Backdrop() {
   return (
