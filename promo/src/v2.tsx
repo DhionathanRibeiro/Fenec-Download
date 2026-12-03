@@ -62,10 +62,12 @@ type FoxProps = {
   rot?: number
   fill?: string
   eye?: string
+  /** Preenche o vão das orelhas com esta cor: o que passa por trás não aparece "dentro" da raposa. */
+  backing?: string
   style?: CSSProperties
   children?: ReactNode
 }
-function Fox({ size, pose = { left: 0, right: 0 }, blink = 1, look = [0, 0], eyeScale = 1, sx = 1, sy = 1, rot = 0, fill, eye = INK, style, children }: FoxProps) {
+function Fox({ size, pose = { left: 0, right: 0 }, blink = 1, look = [0, 0], eyeScale = 1, sx = 1, sy = 1, rot = 0, fill, eye = INK, backing, style, children }: FoxProps) {
   const id = `g${useId().replace(/:/g, '')}`
   const pt = parts(pose)
   const b = Math.max(0.07, blink)
@@ -78,6 +80,7 @@ function Fox({ size, pose = { left: 0, right: 0 }, blink = 1, look = [0, 0], eye
             <stop offset="1" stopColor="#FF7A2F" />
           </linearGradient>
         </defs>
+        {backing && <path d={pt.outline} fill={backing} />}
         <path d={pt.body} fill={fill ?? `url(#${id})`} fillRule="evenodd" />
         {pt.eyes.map((d, i) => {
           const [cx, cy] = EYE_CENTERS[i]
@@ -159,7 +162,7 @@ const ARTS = ['dunes', 'ocean', 'city', 'forest', 'vinyl'] as const
 function LinkChip({ text, style, scale = 1 }: { text: string; style?: CSSProperties; scale?: number }) {
   return (
     <div
-      className="absolute flex items-center gap-2 rounded-full bg-white pr-4 pl-3 whitespace-nowrap shadow-[0_8px_24px_rgba(26,13,4,0.14),0_1px_2px_rgba(26,13,4,0.1)]"
+      className="absolute flex items-center gap-2 rounded-full bg-[#FFFDF9] pr-4 pl-3 whitespace-nowrap shadow-[0_8px_24px_rgba(26,13,4,0.14),0_1px_2px_rgba(26,13,4,0.1)]"
       style={{ height: 44 * scale, fontSize: 15 * scale, color: INK, ...style }}
     >
       <Icon name="link" size={16 * scale} className="shrink-0 text-[#FF7A2F]" />
@@ -669,7 +672,7 @@ function SceneChaos({ t }: { t: number }) {
           <div className="absolute rounded-full border-[#FF8A3D]" style={{ left: 270, top: 540, width: 40 + eo(p(se, 0, 0.7)) * 1100, height: 40 + eo(p(se, 0, 0.7)) * 1100, borderWidth: lerp(14, 3, p(se, 0, 0.7)), transform: 'translate(-50%, -50%)', opacity: 1 - p(se, 0.15, 0.7), zIndex: 20 }} />
         )}
         <div className="absolute z-10" style={{ left: 270 - 115, top: lerp(1000, 420, enter) + y }}>
-          <Fox size={230} pose={pose} eyeScale={eyeScale} look={look} blink={blink} sx={sx} sy={sy} />
+          <Fox size={230} pose={pose} eyeScale={eyeScale} look={look} blink={blink} sx={sx} sy={sy} backing={PAPER} />
         </div>
       </div>
       </div>

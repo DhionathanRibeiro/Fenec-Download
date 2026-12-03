@@ -120,5 +120,7 @@ export const EYE_CENTERS: [number, number][] = [
 export function foxParts(pose: FoxPose) {
   const full = foxPath(pose).match(/M[^M]*/g) ?? []
   const body = full.filter((_, i) => i !== EYE_LEFT && i !== EYE_RIGHT && i !== NOSE).join('')
-  return { body, eyes: [SUBPATHS[EYE_LEFT], SUBPATHS[EYE_RIGHT]], nose: SUBPATHS[NOSE] }
+  // Contorno externo de cabeça e orelhas, sem os vãos das orelhas: serve de fundo sólido.
+  const outline = full[1] ?? ''
+  return { body, outline, eyes: [SUBPATHS[EYE_LEFT], SUBPATHS[EYE_RIGHT]], nose: SUBPATHS[NOSE] }
 }
