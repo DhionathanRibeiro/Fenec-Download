@@ -8,7 +8,7 @@
       // então cada quadro sai perfeito, por mais lento que seja desenhar o vidro.
       ;(() => {
         const realRAF = window.requestAnimationFrame.bind(window)
-        window.__frame = () => new Promise((r) => realRAF(() => realRAF(r)))
+        window.__frame = (n = 2) => new Promise((r) => { const step = () => (--n > 0 ? realRAF(step) : realRAF(r)); realRAF(step) })
         if (!location.search.includes('render')) return
         let vt = 0, rid = 0, tid = 0
         const rafs = new Map()

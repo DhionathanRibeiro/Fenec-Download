@@ -76,8 +76,9 @@ app.whenReady().then(async () => {
       wc.sendInputEvent({ type: 'mouseMove', x: i.x, y: i.y })
       if (type !== 'mouseMove') wc.sendInputEvent({ type, x: i.x, y: i.y, button: 'left', clickCount: 1 })
     }
-    // Espera a pintura: o vidro fotografa a página de forma assíncrona.
-    await js('window.__frame()')
+    // Espera a pintura: o vidro fotografa a página de forma assíncrona, e camadas que giram
+    // ou se movem muito levam mais quadros para serem desenhadas (senão saem em branco ou preto).
+    await js(`window.__frame(${process.env.PAINT_FRAMES || 4})`)
   }
   const capture = async () => {
     let img = await wc.capturePage()
@@ -117,6 +118,7 @@ app.whenReady().then(async () => {
       for (let k = 0; k < sum.length; k++) frame[k] = (sum[k] + (subs >> 1)) / subs
     }
     if (shots) {
+      if (process.env.EVAL) log('eval', await js(process.env.EVAL))
       fs.writeFileSync(path.join(OUT, `shot-${shots[shotIdx].toFixed(2)}.png`), nativeImage.createFromBitmap(frame, { width: WIDTH, height: HEIGHT }).toPNG())
       log('foto', shots[shotIdx])
       if (++shotIdx >= shots.length) break

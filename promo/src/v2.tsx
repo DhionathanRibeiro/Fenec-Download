@@ -454,7 +454,8 @@ function TileGlass({ lt }: { lt: number }) {
       </div>
       <div
         className="absolute size-[92px] rounded-full border border-white/35 shadow-[inset_0_2px_10px_rgba(255,255,255,.35),inset_0_-8px_16px_rgba(255,138,61,.25),0_10px_30px_rgba(0,0,0,.4)]"
-        style={{ left: 122 - 46 + Math.sin(a) * 60, top: 104 - 46 + Math.sin(a * 2) * 26, backdropFilter: 'blur(1.5px) saturate(1.8) brightness(1.25)' }}
+        // O desfoque de fundo falha quando o quadro gira ao cair: desliga antes da queda.
+        style={{ left: 122 - 46 + Math.sin(a) * 60, top: 104 - 46 + Math.sin(a * 2) * 26, backdropFilter: lt < T.chaos - T.tiles[5] - 0.3 ? 'blur(1.5px) saturate(1.8) brightness(1.25)' : undefined }}
       />
     </>
   )
@@ -505,7 +506,14 @@ function SceneBento({ t }: { t: number }) {
         {TILES.map((r, i) => {
           const f = fall(i)
           return (
-            <Tile key={i} r={r} dark={i === 3 || i === 5} label={labels[i]} style={{ transform: `translateY(${f.y}px) rotate(${f.r}deg)`, opacity: t < T.tiles[i] - 0.32 && open === 0 ? 0 : 1 }}>
+            <Tile
+              key={i}
+              r={r}
+              dark={i === 3 || i === 5}
+              label={labels[i]}
+              // Pintado como camada própria antes da queda: girar não força redesenhar (o que falhava).
+              style={{ transform: `translateY(${f.y}px) rotate(${f.r}deg)`, willChange: t > T.chaos - 0.6 ? 'transform' : undefined, opacity: t < T.tiles[i] - 0.32 && open === 0 ? 0 : 1 }}
+            >
               {tiles[i]}
             </Tile>
           )
