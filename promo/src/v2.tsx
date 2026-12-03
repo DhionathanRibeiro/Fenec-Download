@@ -372,11 +372,12 @@ function TilePlaylist({ lt }: { lt: number }) {
   return (
     <div className="absolute inset-x-4 top-[22px] flex flex-col gap-2">
       {[0, 1, 2, 3].map((i) => {
-        const k = back(p(lt, 0.05 + i * 0.09, 0.45 + i * 0.09))
+        // As linhas já começam a entrar durante o chicote: a câmera não chega num quadro vazio.
+        const k = back(p(lt, -0.28 + i * 0.09, 0.12 + i * 0.09))
         const fill = p(lt, 0.45 + i * 0.22, 0.85 + i * 0.22)
         const done = fill >= 1
         return (
-          <div key={i} className="flex items-center gap-2 rounded-[12px] bg-[#FFFDF9] p-1.5 shadow-[0_2px_8px_rgba(26,13,4,0.08)]" style={{ opacity: p(lt, 0.05 + i * 0.09, 0.2 + i * 0.09), transform: `translateY(${(1 - k) * -26}px)` }}>
+          <div key={i} className="flex items-center gap-2 rounded-[12px] bg-[#FFFDF9] p-1.5 shadow-[0_2px_8px_rgba(26,13,4,0.08)]" style={{ opacity: p(lt, -0.28 + i * 0.09, -0.13 + i * 0.09), transform: `translateY(${(1 - k) * -26}px)` }}>
             <span className="w-5 text-center text-[11px] font-bold text-[#1a0d04]/40 tabular-nums">{String(i + 1).padStart(2, '0')}</span>
             <div className="aspect-video w-[46px] overflow-hidden rounded-[6px]">
               <Art kind={ARTS[i]} className="size-full" />
@@ -716,7 +717,7 @@ function SceneLogo({ t }: { t: number }) {
   const blink = b <= 0 || b >= 1 ? 1 : b < 0.45 ? 1 - b / 0.45 : b < 0.55 ? 0 : (b - 0.55) / 0.45
   const beat = Math.exp(-Math.max(0, t - T.end) * 7) * (t >= T.end ? 1 : 0)
   // Entra a partir do escuro do focinho (o mergulho da cena anterior).
-  const inkIn = 1 - p(t, T.logo, T.logo + 0.4)
+  const inkIn = 1 - eo(p(t, T.logo - 0.04, T.logo + 0.28))
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#070708]">
       {/* o que o vidro reflete: brilho da marca, faixas de luz e pontos que passam por trás */}
