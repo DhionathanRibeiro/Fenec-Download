@@ -472,6 +472,9 @@ function SceneBento({ t }: { t: number }) {
       cam = { s: lerp(a.s, b.s, k), tx: lerp(a.tx, b.tx, k), ty: lerp(a.ty, b.ty, k) }
     }
   }
+  // Velocidade da câmera nos chicotes: soma um desfoque leve ao borrão dos subquadros.
+  let speed = 0
+  for (let i = 1; i < TILES.length; i++) speed = Math.max(speed, Math.sin(Math.PI * p(t, T.tiles[i] - 0.3, T.tiles[i])))
   const open = eio(p(t, T.reveal, T.reveal + 0.8))
   cam = { s: lerp(cam.s, 1, open), tx: lerp(cam.tx, 0, open), ty: lerp(cam.ty, 0, open) }
   // A câmera nunca fica totalmente parada.
@@ -492,7 +495,7 @@ function SceneBento({ t }: { t: number }) {
   const labels = ['Vídeo ou áudio', 'Até 4K', 'Playlists inteiras', 'Atalho em qualquer lugar', 'Download rápido', 'Feito de vidro']
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: t > T.chaos - 0.15 ? 'transparent' : PAPER }}>
-      <div className="absolute inset-0" style={{ transformOrigin: '0 0', transform: `translate(${cam.tx + drift.x}px, ${cam.ty + drift.y}px) scale(${cam.s})` }}>
+      <div className="absolute inset-0" style={{ transformOrigin: '0 0', transform: `translate(${cam.tx + drift.x}px, ${cam.ty + drift.y}px) scale(${cam.s})`, filter: speed > 0.02 ? `blur(${(speed * 2.2).toFixed(2)}px)` : undefined }}>
         <div className="absolute top-[38px] left-[22px] flex items-center gap-2" style={{ opacity: open }}>
           <Fox size={24} />
           <span className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: INK }}>
@@ -769,7 +772,7 @@ function Promo2() {
         if (s.key === 'intro') x = -W * whip
         if (s.key === 'bento' && t < T.bento) x = W * (1 - whip)
         return (
-          <div key={s.key} className="absolute inset-0" style={{ visibility: visible ? 'visible' : 'hidden', transform: x ? `translateX(${x}px)` : undefined, zIndex: s.key === 'chaos' && t < T.chaos + 1.4 ? 0 : 1 }}>
+          <div key={s.key} className="absolute inset-0" style={{ visibility: visible ? 'visible' : 'hidden', transform: x ? `translateX(${x}px)` : undefined, filter: x ? `blur(${(Math.sin(Math.PI * whip) * 4).toFixed(2)}px)` : undefined, zIndex: s.key === 'chaos' && t < T.chaos + 1.4 ? 0 : 1 }}>
             {s.render(t)}
           </div>
         )
@@ -781,6 +784,18 @@ function Promo2() {
 
 ;(window as unknown as { __duration: number; __takeInputs: () => unknown[] }).__duration = DURATION2
 ;(window as unknown as { __takeInputs: () => unknown[] }).__takeInputs = () => []
+// Borrão de movimento: nos movimentos rápidos (chicotes, queda, impacto, entrada do logo) o
+// gravador usa mais subquadros, para o rastro ficar contínuo e não virar cópias.
+const FAST: [number, number][] = [
+  [T.leap - 0.05, T.leap + 0.4],
+  [T.bento - 0.35, T.bento + 0.05],
+  ...T.tiles.slice(1).map((x): [number, number] => [x - 0.35, x + 0.05]),
+  [T.reveal - 0.05, T.reveal + 0.85],
+  [T.chaos - 0.2, T.chaos + 0.9],
+  [T.wind, T.impact + 0.9],
+  [T.logo - 0.1, T.logo + 0.9],
+]
+;(window as unknown as { __subframes: (t: number) => number }).__subframes = (t) => (FAST.some(([a, b]) => t >= a && t <= b) ? 12 : 4)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

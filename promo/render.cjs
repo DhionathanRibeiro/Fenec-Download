@@ -89,6 +89,8 @@ app.whenReady().then(async () => {
   const t0 = Date.now()
   const frameMs = 1000 / FPS
   const sum = SUB > 1 ? new Uint16Array(WIDTH * HEIGHT * 4) : null
+  // A página pode pedir mais subquadros nos momentos rápidos (window.__subframes).
+  const adaptive = SUB > 1 && (await js('typeof window.__subframes === "function"'))
   let shotIdx = 0
   for (let f = 0; f < total; f++) {
     const at = (f + 1) * frameMs
@@ -99,19 +101,20 @@ app.whenReady().then(async () => {
       continue
     }
     let frame
+    const subs = adaptive ? Math.max(2, Math.min(16, await js(`window.__subframes(${time})`))) : SUB
     if (SUB === 1) {
       await advanceTo(at)
       frame = await capture()
     } else {
       // Borrão de movimento: média de subquadros espalhados pelo tempo do obturador.
       sum.fill(0)
-      for (let i = 0; i < SUB; i++) {
-        await advanceTo(at - SHUTTER * frameMs * ((SUB - 1 - i) / (SUB - 1)))
+      for (let i = 0; i < subs; i++) {
+        await advanceTo(at - SHUTTER * frameMs * ((subs - 1 - i) / (subs - 1)))
         const b = await capture()
         for (let k = 0; k < b.length; k++) sum[k] += b[k]
       }
       frame = Buffer.alloc(sum.length)
-      for (let k = 0; k < sum.length; k++) frame[k] = (sum[k] + (SUB >> 1)) / SUB
+      for (let k = 0; k < sum.length; k++) frame[k] = (sum[k] + (subs >> 1)) / subs
     }
     if (shots) {
       fs.writeFileSync(path.join(OUT, `shot-${shots[shotIdx].toFixed(2)}.png`), nativeImage.createFromBitmap(frame, { width: WIDTH, height: HEIGHT }).toPNG())
