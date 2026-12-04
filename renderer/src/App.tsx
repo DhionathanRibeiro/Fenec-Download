@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { GlassStyles } from '@/components/liquid-glass/glass-layer'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
 import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Mode, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
@@ -38,6 +39,9 @@ type Ctx = {
   analyze: (url: string) => Promise<void>
   quick: (url: string, mode?: Mode) => Promise<boolean>
   ensureEngine: () => Promise<void>
+  /** Link copiado que o Fenec notou ao voltar para a janela (mostrado na fala da raposa). */
+  clip: string | null
+  setClip: (url: string | null) => void
 }
 
 const AppCtx = createContext<Ctx>(null!)
@@ -70,6 +74,9 @@ export function App() {
   const [home, setHome] = useState<HomeState>({ url: '', loading: false, info: null, error: null })
   const [setup, setSetup] = useState<{ show: boolean; progress: number; error: string | null }>({ show: false, progress: 0, error: null })
   const [dragging, setDragging] = useState(false)
+  const [clip, setClip] = useState<string | null>(null)
+  const viewRef = useRef<View>('home')
+  viewRef.current = view
   // Abertura: o logo aparece primeiro e some numa transição leve para dentro do app.
   const [splash, setSplash] = useState<'in' | 'out' | 'gone'>('in')
   const bootAt = useRef(performance.now())
@@ -184,7 +191,10 @@ export function App() {
       }),
       fenec.onClipboard((url) => {
         if (homeUrl.current === url) return
-        notify('Link copiado', { description: url, action: { label: 'Baixar', onAction: () => analyze(url) }, duration: 8000 })
+        // Na tela inicial o link aparece na fala da raposa, sem aviso de vidro: o aviso desenhava
+        // vidro bem no instante do foco e a janela dava uma travadinha.
+        setClip(url)
+        if (viewRef.current !== 'home') notify('Link copiado', { description: url, action: { label: 'Baixar', onAction: () => analyze(url) }, duration: 8000 })
       }),
     ]
     return () => offs.forEach((off) => off())
@@ -287,8 +297,10 @@ export function App() {
       analyze,
       quick,
       ensureEngine,
+      clip,
+      setClip,
     }),
-    [settings, save, queue, history, version, ytdlpVersion, update, dark, view, home, analyze, quick, ensureEngine],
+    [settings, save, queue, history, version, ytdlpVersion, update, dark, view, home, analyze, quick, ensureEngine, clip],
   )
 
   if (!ready) return <Splash leaving={false} />
@@ -301,18 +313,41 @@ export function App() {
       {/* A janela inteira rola (não uma caixa interna): assim o vidro não precisa
           refotografar a página a cada frame de rolagem. */}
       <div className="relative">
+        {/* Barra de título sem faixa: o fundo some num degradê suave, e a navegação mora aqui,
+            como uma cápsula de vidro com lente deslizante. */}
         <header
-          className={`drag fixed inset-x-0 top-0 z-40 flex h-11 items-center gap-2.5 bg-[var(--bg)]/80 backdrop-blur-md ${platform === 'darwin' ? 'pl-[92px]' : 'pl-6'}`}
+          className={`drag fixed inset-x-0 top-0 z-40 flex h-12 items-center gap-2.5 ${platform === 'darwin' ? 'pl-[92px]' : 'pl-5'}`}
+          style={{ background: 'linear-gradient(var(--bg) 55%, color-mix(in srgb, var(--bg) 0%, transparent))' }}
         >
-          {/* Orelhas balançando enquanto há downloads em andamento. */}
           <FoxLogo ref={headerFox} size={22} listening={downloading} />
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
+          <div className="no-drag absolute left-1/2 flex -translate-x-1/2 items-center gap-2">
+            <GlassTabs<View>
+              aria-label="Navegação"
+              size="sm"
+              value={view}
+              onValueChange={setView}
+              highlightClassName="bg-white dark:bg-[#5a5a5e]"
+              className="!bg-[var(--fill)]"
+              options={NAV.map((n) => ({
+                value: n.view,
+                icon: <Icon name={n.icon} size={14} />,
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    {n.label}
+                    {n.view === 'queue' && active > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-fenec px-1 text-[10px] font-bold text-white tabular-nums">{active}</span>}
+                  </span>
+                ),
+              }))}
+            />
+            <GlassButton size="sm" aria-label={dark ? 'Tema claro' : 'Tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} className="w-7 !px-0">
+              <Icon name={dark ? 'sun' : 'moon'} size={14} className="shrink-0" />
+            </GlassButton>
+          </div>
         </header>
 
-        <main className={`min-h-screen pt-11 ${splash !== 'in' ? 'app-enter' : ''}`}>
-          <div key={view} className="fade px-10 pt-4 pb-28">
-            {/* Na tela inicial os botões ficam logo abaixo do link; nas outras, no topo. */}
-            {view !== 'home' && <NavRow className="mb-8" />}
+        <main className={`min-h-screen pt-12 ${splash !== 'in' ? 'app-enter' : ''}`}>
+          <div key={view} className={`fade ${view === 'home' ? '' : 'px-10 pt-4 pb-28'}`}>
             {view === 'home' && <Home />}
             {view === 'queue' && <Queue />}
             {view === 'history' && <History />}
@@ -333,43 +368,6 @@ export function App() {
         Solte o link para baixar
       </div>
     </AppCtx.Provider>
-  )
-}
-
-// Navegação: botões de vidro soltos, com nome, que ficam abaixo do campo de link.
-export function NavRow({ className = '' }: { className?: string }) {
-  const { view, go, queue, dark, save } = useApp()
-  const active = queue.filter((j) => ['queued', 'downloading', 'processing'].includes(j.status)).length
-  return (
-    <nav aria-label="Navegação" className={`flex flex-wrap items-center justify-center gap-2 ${className}`}>
-      {NAV.filter((n) => n.view !== 'home' || view !== 'home').map((n) => (
-        <NavButton key={n.view} icon={n.icon} label={n.label} active={view === n.view} onClick={() => go(n.view)} badge={n.view === 'queue' ? active : 0} />
-      ))}
-      <GlassButton size="md" aria-label={dark ? 'Tema claro' : 'Tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => save({ theme: dark ? 'light' : 'dark' })} className="w-10 !px-0">
-        <Icon name={dark ? 'sun' : 'moon'} size={17} className="shrink-0" />
-      </GlassButton>
-    </nav>
-  )
-}
-
-function NavButton({ icon, label, active, onClick, badge = 0 }: { icon: IconName; label: string; active?: boolean; onClick: () => void; badge?: number }) {
-  // Ativo: vidro tingido de laranja. Os demais: vidro claro.
-  return (
-    <GlassButton
-      key={active ? 'on' : 'off'}
-      material={active ? 'tinted' : 'clear'}
-      size="md"
-      aria-current={active ? 'page' : undefined}
-      onClick={onClick}
-      icon={<Icon name={icon} size={16} strokeWidth={active ? 2.1 : 1.75} className="shrink-0" />}
-      iconPosition="start"
-      className={`!px-4 !text-[13px] !font-medium ${active ? 'bg-fenec text-white dark:text-fenec-ink' : ''}`}
-    >
-      {label}
-      {badge > 0 && (
-        <span className={`ml-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-semibold tabular-nums ${active ? 'bg-white/90 text-[#c25412]' : 'bg-fenec text-white'}`}>{badge}</span>
-      )}
-    </GlassButton>
   )
 }
 
@@ -397,7 +395,7 @@ function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--bg)]">
       <div
-        className="absolute -top-[30%] -left-[20%] size-[60vmax] rounded-full opacity-60 dark:opacity-40"
+        className="absolute -bottom-[40%] -left-[20%] size-[60vmax] rounded-full opacity-50 dark:opacity-30"
         style={{ background: 'radial-gradient(closest-side, rgba(255,138,61,0.35), rgba(255,138,61,0) 72%)' }}
       />
     </div>

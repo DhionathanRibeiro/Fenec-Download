@@ -39,6 +39,8 @@ export type MediaInfo = {
   heights: number[]
 }
 
+export type SearchResult = { id: string; title: string; url: string; uploader: string; duration: number | null; views: number | null; thumbnail: string }
+
 export type Progress = {
   downloaded: number
   total: number
@@ -94,6 +96,7 @@ export type FenecApi = {
   ensureYtdlp(): Promise<{ installed: boolean; version: string | null }>
   updateYtdlp(): Promise<{ message: string; version: string | null }>
   info(url: string): Promise<MediaInfo>
+  search(query: string): Promise<SearchResult[]>
   add(job: Record<string, unknown>): Promise<string>
   quick(url: string, mode?: Mode): Promise<string>
   quickHide(): Promise<void>

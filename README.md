@@ -13,6 +13,9 @@
 ## Recursos
 
 - **Cole e baixe** — cole, arraste ou copie um link; o Fenec lê título, capa, duração e qualidades disponíveis.
+- **Busca pelo nome** — sem link? Digite o nome do vídeo ou da música e escolha entre os resultados do YouTube.
+- **Vários links de uma vez** — cole uma lista e baixe todos com um clique.
+- **Uma raposa de verdade** — a tela inicial é um pequeno deserto: a raposa olha para o mouse, fica atenta quando você cola um link, fareja enquanto lê, comemora quando termina e cochila se ficar sozinha.
 - **Download rápido** — o botão ⚡ (ou `Shift + Enter`) baixa direto na pasta padrão, sem analisar o link antes e sem embutir capa e metadados.
 - **Barra de download rápido no sistema** — um atalho (você escolhe as teclas em Ajustes) abre uma barra no meio da tela, como o Spotlight: cole o link e aperte `Enter`. A raposa mexe as orelhas enquanto baixa, e o Fenec continua na bandeja ao fechar a janela.
 - **Vídeo ou áudio** — MP4, MKV, WEBM ou MP3, M4A, OPUS, FLAC, WAV, até 4K.

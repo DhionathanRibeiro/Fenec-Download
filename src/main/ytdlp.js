@@ -134,9 +134,15 @@ class YtDlp {
     }
   }
 
-  run(args, { timeout = 0 } = {}) {
+  run(args, { timeout = 0, background = false } = {}) {
     return new Promise((resolve, reject) => {
       const proc = spawnYtdlp(this.bin, args);
+      // Leituras antecipadas rodam com prioridade baixa: não disputam a CPU com a janela.
+      if (background) {
+        try {
+          require('os').setPriority(proc.pid, require('os').constants.priority.PRIORITY_BELOW_NORMAL);
+        } catch {}
+      }
       let stdout = '';
       let stderr = '';
       let timer;
@@ -173,12 +179,26 @@ class YtDlp {
     return `Atualizado para a versão ${await this.version()}.`;
   }
 
-  async info(url, { cookiesFrom } = {}) {
+  async info(url, { cookiesFrom, background } = {}) {
     const args = ['-J', '--flat-playlist', '--no-warnings', '--no-check-certificates'];
     if (cookiesFrom) args.push('--cookies-from-browser', cookiesFrom);
     args.push('--', url);
-    const json = JSON.parse(await this.run(args, { timeout: 60000 }));
+    const json = JSON.parse(await this.run(args, { timeout: 60000, background }));
     return summarize(json, url);
+  }
+
+  // Busca pelo nome no YouTube (sem link): devolve os primeiros resultados para escolher.
+  async search(query, { limit = 12 } = {}) {
+    const json = JSON.parse(await this.run(['-J', '--flat-playlist', '--no-warnings', '--', `ytsearch${limit}:${query}`], { timeout: 45000 }));
+    return (json.entries || []).filter(Boolean).map((e) => ({
+      id: e.id,
+      title: e.title || e.id,
+      url: e.url && /^https?:/.test(e.url) ? e.url : `https://www.youtube.com/watch?v=${e.id}`,
+      uploader: e.channel || e.uploader || '',
+      duration: e.duration || null,
+      views: e.view_count || null,
+      thumbnail: (Array.isArray(e.thumbnails) && e.thumbnails.length ? e.thumbnails[e.thumbnails.length - 1].url : null) || `https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`,
+    }));
   }
 
   download(job, settings, handlers) {

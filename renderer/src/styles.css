@@ -264,3 +264,141 @@ html.quick body {
     box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-fenec) 18%, transparent);
   }
 }
+
+/* ---------- tela inicial: o deserto da raposa ---------- */
+.desert {
+  --dune-0: rgba(255, 138, 61, 0.07);
+  --dune-1: rgba(255, 138, 61, 0.12);
+  --dune-2: color-mix(in srgb, var(--bg) 78%, #ff8a3d);
+  --sun: rgba(255, 138, 61, 0.22);
+  --dust: rgba(255, 179, 107, 0.55);
+}
+:root:not([data-theme='dark']) .desert {
+  --dune-0: rgba(232, 160, 96, 0.16);
+  --dune-1: rgba(232, 150, 80, 0.22);
+  --dune-2: #f1dcc4;
+  --sun: rgba(255, 150, 70, 0.28);
+  --dust: rgba(200, 120, 60, 0.35);
+}
+.dune {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  will-change: transform;
+}
+.dune path {
+  fill: var(--dune-0);
+}
+.dune-0 {
+  height: 36%;
+  animation: dune-drift 140s linear infinite;
+}
+.dune-1 {
+  height: 27%;
+  animation: dune-drift 95s linear infinite reverse;
+}
+.dune-1 path {
+  fill: var(--dune-1);
+}
+.dune-2 {
+  height: 17%;
+  animation: dune-drift 70s linear infinite;
+}
+.dune-2 path {
+  fill: var(--dune-2);
+}
+@keyframes dune-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.desert-sun {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 560px;
+  height: 560px;
+  margin-left: -280px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--sun), transparent 72%);
+  animation: sun-breathe 7s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes sun-breathe {
+  50% {
+    transform: scale(1.07);
+    opacity: 0.85;
+  }
+}
+.dust {
+  position: absolute;
+  bottom: 8%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--dust);
+  animation: dust-rise 16s linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes dust-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(40px, -55vh);
+    opacity: 0;
+  }
+}
+/* A fala da raposa entra a cada mudança. */
+.speak {
+  animation: speak-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes speak-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(6px);
+  }
+}
+.thought {
+  animation: thought-bob 3.2s ease-in-out infinite;
+}
+.thought-2 {
+  animation-delay: -1.2s;
+}
+@keyframes thought-bob {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.clip-chip {
+  animation: speak-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.trail-item {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.zzz {
+  animation: zzz-float 2.6s ease-in-out infinite;
+}
+.zzz-2 {
+  animation-delay: -1.3s;
+}
+@keyframes zzz-float {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dune,
+  .desert-sun,
+  .dust,
+  .thought,
+  .zzz {
+    animation: none;
+  }
+}

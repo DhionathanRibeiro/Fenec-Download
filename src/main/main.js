@@ -50,7 +50,8 @@ const running = new Map(); // id -> controller
 // ---------------------------------------------------------------- janela
 function themeColors() {
   const dark = settings.data.theme === 'dark' || (settings.data.theme === 'system' && nativeTheme.shouldUseDarkColors);
-  return dark ? { color: '#0B0B0D', symbolColor: '#A1A1AA' } : { color: '#F7F7F5', symbolColor: '#52525B' };
+  // As mesmas cores do fundo da página (--bg): os botões da janela somem no fundo, sem faixa escura.
+  return dark ? { color: '#111113', symbolColor: '#A1A1AA' } : { color: '#F5F5F7', symbolColor: '#52525B' };
 }
 
 function createWindow() {
@@ -225,10 +226,10 @@ function send(channel, payload) {
 // Guarda as análises por 10 minutos e reaproveita a que já estiver em andamento: ao copiar um
 // link e voltar para o app, a análise começa antes mesmo de você colar.
 const infoCache = new Map();
-function getInfo(url) {
+function getInfo(url, { background = false } = {}) {
   const hit = infoCache.get(url);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.promise;
-  const promise = ytdlp.info(url, { cookiesFrom: settings.data.cookiesFrom });
+  const promise = ytdlp.info(url, { cookiesFrom: settings.data.cookiesFrom, background });
   infoCache.set(url, { at: Date.now(), promise });
   promise.catch(() => infoCache.delete(url));
   if (infoCache.size > 30) infoCache.delete(infoCache.keys().next().value);
@@ -252,7 +253,9 @@ async function checkClipboard() {
   if (text && text !== lastClip && /^https?:\/\/\S+$/i.test(text)) {
     lastClip = text;
     send('clipboard:url', text);
-    if (ytdlp.isInstalled()) getInfo(text).catch(() => {});
+    // A leitura antecipada espera a janela terminar de aparecer e roda em prioridade baixa
+    // (antes ela disputava a CPU bem no momento do foco e a janela dava uma travadinha).
+    if (ytdlp.isInstalled()) setTimeout(() => getInfo(text, { background: true }).catch(() => {}), 900);
   }
 }
 
@@ -422,6 +425,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('media:info', async (_e, url) => getInfo(url));
+  ipcMain.handle('media:search', async (_e, query) => ytdlp.search(String(query).slice(0, 200)));
 
   ipcMain.handle('queue:add', (_e, opts) => addJob(opts));
 

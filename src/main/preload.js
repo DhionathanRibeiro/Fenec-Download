@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('fenec', {
   ensureYtdlp: () => ipcRenderer.invoke('ytdlp:ensure'),
   updateYtdlp: () => ipcRenderer.invoke('ytdlp:update'),
   info: (url) => ipcRenderer.invoke('media:info', url),
+  search: (query) => ipcRenderer.invoke('media:search', query),
   add: (job) => ipcRenderer.invoke('queue:add', job),
   quick: (url, mode) => ipcRenderer.invoke('queue:quick', { url, mode }),
   quickHide: () => ipcRenderer.invoke('quick:hide'),
