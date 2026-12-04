@@ -8,7 +8,7 @@ import { FoxLogo, type FoxLogoHandle } from '../components/FoxLogo'
 import { fenec, friendlyError, type Job, type Mode, type Settings } from '../api'
 import { fmtBytes } from '../format'
 import { Icon } from '../icons'
-import { ProgressBar, Segmented } from '../ui'
+import { DitherDefs, DitherThumb, ProgressBar, Segmented } from '../ui'
 
 // Espaço transparente em volta do painel, para a sombra.
 const MARGIN = 22
@@ -106,6 +106,7 @@ export function Quick() {
   return (
     <div style={{ padding: MARGIN }}>
       <GlassStyles />
+      <DitherDefs />
       <div
         ref={panel}
         onKeyDown={(e) => {
@@ -210,9 +211,7 @@ function QuickRow({ job }: { job: Job }) {
             : 'Começando…'
   return (
     <div className="flex items-center gap-3 rounded-[14px] px-3 py-2">
-      <div className="aspect-video w-[64px] shrink-0 overflow-hidden rounded-md bg-[var(--fill)]">
-        {job.thumbnail && <img src={job.thumbnail} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}
-      </div>
+      <DitherThumb src={job.thumbnail} progress={done || failed ? 100 : (p?.percent ?? 0)} className="w-[64px]" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13.5px] font-medium text-[var(--fg)]">{job.title}</div>
         <div className={`truncate text-[12px] tabular-nums ${done ? 'text-emerald-500' : failed ? 'text-red-500' : 'text-[var(--fg-3)]'}`}>{line}</div>

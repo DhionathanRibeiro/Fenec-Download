@@ -5,7 +5,7 @@ import { fenec, type HistoryItem } from '../api'
 import { Empty, notify, PageHead, useApp } from '../App'
 import { dayGroup, fmtBytes, fmtDate } from '../format'
 import { Icon } from '../icons'
-import { Button, IconButton, Segmented, Surface } from '../ui'
+import { HoldButton, IconButton, Segmented, Surface } from '../ui'
 import { Thumb } from './Queue'
 
 type Filter = 'all' | 'video' | 'audio'
@@ -32,13 +32,10 @@ export function History() {
     <div className="mx-auto max-w-[720px]">
       <PageHead title="Histórico" sub={n ? `${n} download${n === 1 ? '' : 's'} concluído${n === 1 ? '' : 's'}` : undefined}>
         {n > 0 && (
-          <Button
-            onClick={async () => {
-              if (confirm('Limpar todo o histórico? Os arquivos baixados não serão apagados.')) setHistory(await fenec.clearHistory())
-            }}
-          >
-            Limpar histórico
-          </Button>
+          // Segurar para limpar: sem a caixa "Tem certeza?" do sistema. Os arquivos não são apagados.
+          <HoldButton done="Histórico limpo" onConfirm={async () => setHistory(await fenec.clearHistory())}>
+            Segure para limpar
+          </HoldButton>
         )}
       </PageHead>
 
@@ -46,6 +43,7 @@ export function History() {
         <Empty title="Sem histórico" text="Os downloads concluídos aparecem aqui." />
       ) : (
         <>
+          <Activity history={history} />
           <div className="mb-4 flex items-center gap-3">
             <GlassCard className="flex h-10 flex-1 items-center gap-2 rounded-full px-3.5 text-[var(--fg-3)]">
               <Icon name="search" size={15} />
@@ -118,5 +116,67 @@ export function History() {
         </>
       )}
     </div>
+  )
+}
+
+// Painel de atividade em "micrográfico": pontos empilhados por dia (últimos 7) e três números.
+function Activity({ history }: { history: HistoryItem[] }) {
+  const days = useMemo(() => {
+    const out: { label: string; count: number; today: boolean }[] = []
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(start)
+      d.setDate(d.getDate() - i)
+      const next = new Date(d)
+      next.setDate(d.getDate() + 1)
+      out.push({
+        label: d.toLocaleDateString('pt-BR', { weekday: 'narrow' }).toUpperCase(),
+        count: history.filter((h) => h.date >= d.getTime() && h.date < next.getTime()).length,
+        today: i === 0,
+      })
+    }
+    return out
+  }, [history])
+  const week = days.reduce((a, d) => a + d.count, 0)
+  const weekAgo = Date.now() - 7 * 864e5
+  const size = history.filter((h) => h.date >= weekAgo).reduce((a, h) => a + (h.size || 0), 0)
+  const site = useMemo(() => {
+    const c = new Map<string, number>()
+    for (const h of history) if (h.site) c.set(h.site, (c.get(h.site) ?? 0) + 1)
+    return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—'
+  }, [history])
+  const max = Math.max(4, ...days.map((d) => d.count))
+  const ROWS = 8
+  return (
+    <Surface className="mb-5 flex items-end gap-6 p-4">
+      <div className="grid flex-1 grid-cols-3 gap-4">
+        {[
+          ['Esta semana', `${week}`, week === 1 ? 'download' : 'downloads'],
+          ['Baixado', fmtBytes(size) || '0 B', 'nos últimos 7 dias'],
+          ['Mais usado', site, 'site favorito'],
+        ].map(([k, v, sub]) => (
+          <div key={k} className="min-w-0">
+            <div className="text-[11px] font-medium tracking-wide text-[var(--fg-3)] uppercase">{k}</div>
+            <div className="mt-1 truncate font-['Inter_Display'] text-[24px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{v}</div>
+            <div className="mt-1 truncate text-[11.5px] text-[var(--fg-3)]">{sub}</div>
+          </div>
+        ))}
+      </div>
+      <div className="flex shrink-0 gap-[7px]" aria-label="Downloads por dia">
+        {days.map((d, i) => {
+          const on = Math.round((d.count / max) * ROWS)
+          return (
+            <div key={i} className="flex flex-col items-center gap-[3px]" title={`${d.count} downloads`}>
+              {Array.from({ length: ROWS }, (_, r) => {
+                const lit = ROWS - r <= on
+                return <span key={r} className={`size-[5px] rounded-full ${lit ? (d.today ? 'bg-fenec' : 'bg-[var(--fg-2)]') : 'bg-[var(--fill-2)]'}`} />
+              })}
+              <span className={`mt-1 text-[10px] font-semibold ${d.today ? 'text-[var(--accent-text)]' : 'text-[var(--fg-3)]'}`}>{d.label}</span>
+            </div>
+          )
+        })}
+      </div>
+    </Surface>
   )
 }

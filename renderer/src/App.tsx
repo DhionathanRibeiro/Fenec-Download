@@ -7,7 +7,8 @@ import { createToaster, GlassToaster } from '@/components/liquid-glass/glass-toa
 import { fenec, friendlyError, type HistoryItem, type Job, type MediaInfo, type Mode, type Settings, type UpdateStatus } from './api'
 import { Icon, type IconName } from './icons'
 import { FoxLogo, type FoxLogoHandle } from './components/FoxLogo'
-import { ProgressBar } from './ui'
+import { Island } from './components/Island'
+import { DitherDefs, ProgressBar } from './ui'
 export { ProgressBar }
 import { Home } from './views/Home'
 import { Queue } from './views/Queue'
@@ -308,6 +309,7 @@ export function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <GlassStyles />
+      <DitherDefs />
       <Backdrop />
 
       {/* A janela inteira rola (não uma caixa interna): assim o vidro não precisa
@@ -321,6 +323,7 @@ export function App() {
         >
           <FoxLogo ref={headerFox} size={22} listening={downloading} />
           <span className="text-[13px] font-semibold tracking-tight text-[var(--fg-2)]">Fenec</span>
+          <Island queue={queue} onOpen={() => setView('queue')} />
           <div className="no-drag absolute left-1/2 flex -translate-x-1/2 items-center gap-2">
             <GlassTabs<View>
               aria-label="Navegação"

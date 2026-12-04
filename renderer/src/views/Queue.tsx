@@ -4,7 +4,7 @@ import { fenec, type Job } from '../api'
 import { Empty, PageHead, useApp } from '../App'
 import { fmtBytes, fmtDuration } from '../format'
 import { Icon } from '../icons'
-import { Button, IconButton, ProgressBar, Surface } from '../ui'
+import { Button, DitherThumb, IconButton, ProgressBar, Surface } from '../ui'
 
 const STATUS: Record<Job['status'], string> = {
   queued: 'Na fila',
@@ -62,7 +62,8 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }) {
       onMouseLeave={() => setHover(false)}
       className="group flex items-center gap-3 rounded-[14px] p-2 pr-2.5 transition-colors hover:bg-[var(--fill)]/60"
     >
-      <Thumb src={job.thumbnail} />
+      {/* A miniatura revela conforme baixa: pontilhado → imagem nítida. */}
+      <DitherThumb src={job.thumbnail} progress={job.status === 'done' || job.status === 'error' ? 100 : (job.progress?.percent ?? 0)} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="truncate text-[13.5px] font-medium" title={job.title}>
           {job.title}

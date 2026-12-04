@@ -183,7 +183,15 @@ export function Home() {
             }}
             className="shrink-0"
           >
-            <Mascot ref={fox} size={46} mood={mood} />
+            <span className="relative grid place-items-center">
+              {mood === 'listening' && (
+                <>
+                  <span className="ripple" />
+                  <span className="ripple ripple-2" />
+                </>
+              )}
+              <Mascot ref={fox} size={46} mood={mood} />
+            </span>
           </button>
           <div className="min-w-0 flex-1">{field}</div>
         </div>
@@ -605,6 +613,8 @@ function MediaCard({ info }: { info: MediaInfo }) {
     }
   })
   const set = (patch: Partial<Opts>) => setO((p) => ({ ...p, ...patch }))
+  const [more, setMore] = useState(() => o.subtitles || o.sponsorblock)
+  const extras = [o.embedThumbnail && 'Capa', o.subtitles && !(o.mode === 'audio') && 'Legendas', o.sponsorblock && 'Sem patrocínios', o.trim && 'Corte'].filter(Boolean) as string[]
   const isAudio = o.mode === 'audio'
   const heights = info.heights.length ? ALL_HEIGHTS.filter((h) => h <= info.heights[0] + 10) : ALL_HEIGHTS
   const tag = info.isPlaylist ? `${info.count} itens` : fmtDuration(info.duration)
@@ -683,20 +693,39 @@ function MediaCard({ info }: { info: MediaInfo }) {
             />
           </Field>
         )}
-        <div className="flex flex-wrap gap-2 px-4 py-3">
-          <Toggle on={o.embedThumbnail} icon="image" label="Capa e metadados" onClick={() => set({ embedThumbnail: !o.embedThumbnail })} />
-          {!isAudio && <Toggle on={o.subtitles} icon="captions" label="Legendas" onClick={() => set({ subtitles: !o.subtitles })} />}
-          <Toggle on={o.sponsorblock} icon="zap" label="Pular patrocínios" onClick={() => set({ sponsorblock: !o.sponsorblock })} />
-          {!info.isPlaylist && <Toggle on={o.trim} icon="scissors" label="Cortar trecho" onClick={() => set({ trim: !o.trim })} />}
-        </div>
-        {o.trim && !info.isPlaylist && (
-          <div className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-[var(--fg-2)]">
-            Baixar de
-            <TimeInput value={o.trimStart} placeholder="0:00" onChange={(trimStart) => set({ trimStart })} />
-            até
-            <TimeInput value={o.trimEnd} placeholder={fmtDuration(info.duration) || 'fim'} onChange={(trimEnd) => set({ trimEnd })} />
+        {/* Painel que cresce e revela as opções extras (desfoque some ao abrir). */}
+        <div>
+          <button type="button" onClick={() => setMore((m) => !m)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+            <span className="text-[13.5px] text-[var(--fg-2)]">Mais opções</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              {!more &&
+                extras.map((e) => (
+                  <span key={e} className="truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--accent-text)]">
+                    {e}
+                  </span>
+                ))}
+              <Icon name="chevronDown" size={16} className={`shrink-0 text-[var(--fg-3)] transition-transform duration-300 ${more ? 'rotate-180' : ''}`} />
+            </span>
+          </button>
+          <div className={`reveal ${more ? 'reveal-open' : ''}`}>
+            <div className="min-h-0 overflow-hidden">
+              <div className="flex flex-wrap gap-2 px-4 pb-3">
+                <Toggle on={o.embedThumbnail} icon="image" label="Capa e metadados" onClick={() => set({ embedThumbnail: !o.embedThumbnail })} />
+                {!isAudio && <Toggle on={o.subtitles} icon="captions" label="Legendas" onClick={() => set({ subtitles: !o.subtitles })} />}
+                <Toggle on={o.sponsorblock} icon="zap" label="Pular patrocínios" onClick={() => set({ sponsorblock: !o.sponsorblock })} />
+                {!info.isPlaylist && <Toggle on={o.trim} icon="scissors" label="Cortar trecho" onClick={() => set({ trim: !o.trim })} />}
+              </div>
+              {o.trim && !info.isPlaylist && (
+                <div className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-[var(--fg-2)]">
+                  Baixar de
+                  <TimeInput value={o.trimStart} placeholder="0:00" onChange={(trimStart) => set({ trimStart })} />
+                  até
+                  <TimeInput value={o.trimEnd} placeholder={fmtDuration(info.duration) || 'fim'} onChange={(trimEnd) => set({ trimEnd })} />
+                </div>
+              )}
+            </div>
           </div>
-        )}
+        </div>
         {info.isPlaylist && (
           <div className="px-4 py-3">
             <input

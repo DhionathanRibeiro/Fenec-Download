@@ -402,3 +402,80 @@ html.quick body {
     animation: none;
   }
 }
+/* Barra segmentada indeterminada: um grupo de segmentos acesos varre a barra. */
+.seg-scan {
+  opacity: 0;
+  animation: seg-scan 1.2s linear infinite;
+}
+@keyframes seg-scan {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  28% {
+    opacity: 0;
+  }
+}
+/* Ilha: cresce e encolhe com mola, como a Dynamic Island. */
+.island {
+  transition:
+    width 0.55s cubic-bezier(0.3, 1.35, 0.45, 1),
+    height 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
+    border-radius 0.5s ease,
+    opacity 0.25s ease,
+    transform 0.45s cubic-bezier(0.3, 1.45, 0.45, 1);
+}
+.island-detail {
+  animation: speak-in 0.35s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Painel que revela: altura de 0 a auto (grid) com o conteúdo saindo do desfoque. */
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.reveal > div {
+  opacity: 0;
+  filter: blur(8px);
+  transition:
+    opacity 0.35s ease,
+    filter 0.45s ease;
+}
+.reveal-open {
+  grid-template-rows: 1fr;
+}
+.reveal-open > div {
+  opacity: 1;
+  filter: none;
+}
+/* Anéis pontilhados em volta da raposa enquanto ela "fareja". */
+.ripple {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px dotted var(--color-fenec);
+  animation: ripple 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+.ripple-2 {
+  animation-delay: -0.8s;
+}
+@keyframes ripple {
+  from {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+/* Cartão que "pinga" da ilha: nasce no canto da cápsula e cresce com mola. */
+.island-card {
+  transform-origin: 32px 0;
+  transition:
+    transform 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
+    opacity 0.2s ease;
+}

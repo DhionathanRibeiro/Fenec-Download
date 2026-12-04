@@ -3,7 +3,7 @@
 // - o conteúdo usa superfícies sólidas agrupadas, como os Ajustes do macOS (vidro sobre vidro, não);
 // - um único estilo por tipo de controle, sempre em cápsula, com um só destaque (laranja)
 //   reservado à ação principal da tela e aos estados ligados.
-import { memo, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { Select as SdkSelect, SelectContent, SelectItem, SelectLabel, SelectList, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 
 import { GlassButton } from '@/components/liquid-glass/glass-button'
@@ -224,13 +224,131 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   )
 }
 
-export const ProgressBar = memo(function ProgressBar({ value, indeterminate }: { value?: number | null; indeterminate?: boolean }) {
+// Barra de progresso segmentada (como um medidor de blocos): cada segmento acende ao completar.
+// Indeterminada, um grupo de segmentos acesos varre a barra.
+const SEGMENTS = 24
+export const ProgressBar = memo(function ProgressBar({ value, indeterminate, segments = SEGMENTS, tone = 'fenec' }: { value?: number | null; indeterminate?: boolean; segments?: number; tone?: 'fenec' | 'danger' }) {
+  const v = Math.max(0, Math.min(100, value ?? 0)) / 100
+  const lit = v * segments
+  const on = tone === 'danger' ? 'bg-red-500' : 'bg-fenec'
   return (
-    <div className="h-1 overflow-hidden rounded-full bg-[var(--fill)]">
-      <div
-        className="h-full rounded-full bg-fenec transition-[width] duration-300 ease-linear"
-        style={indeterminate ? { width: '35%', animation: 'indeterminate 1.1s cubic-bezier(.2,.8,.2,1) infinite' } : { width: `${Math.max(0, Math.min(100, value ?? 0))}%` }}
-      />
+    <div className="flex h-[5px] gap-[2px]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate ? undefined : Math.round(v * 100)}>
+      {Array.from({ length: segments }, (_, i) => {
+        const fill = indeterminate ? 0 : Math.max(0, Math.min(1, lit - i))
+        return (
+          <span key={i} className="relative flex-1 overflow-hidden rounded-[2px] bg-[var(--fill)]">
+            {indeterminate ? (
+              <span className={`seg-scan absolute inset-0 ${on}`} style={{ animationDelay: `${(i / segments) * 1.2}s` }} />
+            ) : (
+              fill > 0 && <span className={`absolute inset-0 ${on}`} style={{ opacity: fill < 1 ? 0.35 + fill * 0.65 : 1 }} />
+            )}
+          </span>
+        )
+      })}
+    </div>
+  )
+})
+
+// Segure para confirmar: substitui o "Tem certeza?" genérico. Segurando, uma barra segmentada
+// vermelha enche; soltar antes desfaz. Funciona com mouse, toque e teclado (Espaço/Enter).
+export function HoldButton({ children, done = 'Feito', onConfirm, ms = 1200 }: { children: ReactNode; done?: string; onConfirm: () => void | Promise<void>; ms?: number }) {
+  const [p, setP] = useState(0)
+  const [ok, setOk] = useState(false)
+  const holding = useRef(false)
+  const raf = useRef(0)
+  const last = useRef(0)
+  const step = (now: number) => {
+    const dt = now - last.current
+    last.current = now
+    setP((v) => {
+      const next = Math.max(0, Math.min(1, v + (holding.current ? dt / ms : -dt / 300)))
+      if (next >= 1 && holding.current) {
+        holding.current = false
+        setOk(true)
+        Promise.resolve(onConfirm()).finally(() => setTimeout(() => (setOk(false), setP(0)), 1600))
+        return 1
+      }
+      if (next > 0 || holding.current) raf.current = requestAnimationFrame(step)
+      return next
+    })
+  }
+  const start = () => {
+    if (ok) return
+    holding.current = true
+    last.current = performance.now()
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(step)
+  }
+  const stop = () => {
+    holding.current = false
+  }
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+  return (
+    <button
+      type="button"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && start()}
+      onKeyUp={stop}
+      className="relative inline-flex h-8 min-w-[176px] items-center justify-center overflow-hidden rounded-full bg-[var(--fill)] px-4 text-[13px] font-medium outline-none select-none hover:bg-[var(--fill-2)] focus-visible:ring-2 focus-visible:ring-red-500/50"
+    >
+      {/* blocos vermelhos enchendo por trás do texto */}
+      <span className="absolute inset-[3px] flex gap-[2px]" aria-hidden>
+        {Array.from({ length: 14 }, (_, i) => (
+          <span key={i} className="flex-1 rounded-[3px] bg-red-500 transition-opacity duration-75" style={{ opacity: ok ? 0.9 : Math.max(0, Math.min(1, p * 14 - i)) * 0.85 }} />
+        ))}
+      </span>
+      <span className={`relative ${p > 0.45 || ok ? 'text-white' : ''}`}>{ok ? done : p > 0 ? 'Continue segurando…' : children}</span>
+    </button>
+  )
+}
+
+// Filtro de pontilhado (dither) em SVG, nas cores da marca: luminância + matriz de Bayer 4×4,
+// limiar e as duas cores. Funciona até com imagens de outros sites (não lê os pixels).
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const BAYER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" shape-rendering="crispEdges">${BAYER.map((b, i) => {
+    const g = Math.round(((b + 0.5) / 16) * 255)
+    return `<rect x="${i % 4}" y="${Math.floor(i / 4)}" width="1" height="1" fill="rgb(${g},${g},${g})"/>`
+  }).join('')}</svg>`,
+)}`
+export function DitherDefs() {
+  return (
+    <svg width="0" height="0" aria-hidden style={{ position: 'absolute' }}>
+      <filter id="fenec-dither" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB" primitiveUnits="userSpaceOnUse">
+        <feColorMatrix type="matrix" values="0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0 0 0 1 0" result="g" />
+        <feImage href={BAYER_SVG} x="0" y="0" width="6" height="6" preserveAspectRatio="none" result="b0" style={{ imageRendering: 'pixelated' }} />
+        <feTile in="b0" result="b" />
+        <feComposite in="g" in2="b" operator="arithmetic" k1="0" k2="1" k3="1" k4="-0.5" result="t" />
+        <feComponentTransfer in="t" result="bw">
+          <feFuncR type="discrete" tableValues="0 1" />
+          <feFuncG type="discrete" tableValues="0 1" />
+          <feFuncB type="discrete" tableValues="0 1" />
+        </feComponentTransfer>
+        <feComponentTransfer in="bw">
+          <feFuncR type="table" tableValues="0.16 1" />
+          <feFuncG type="table" tableValues="0.07 0.70" />
+          <feFuncB type="table" tableValues="0.03 0.42" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+  )
+}
+
+// Miniatura que "revela" conforme baixa: começa em pontilhado laranja e a imagem nítida entra da
+// esquerda para a direita junto com o progresso (como uma foto revelando).
+export const DitherThumb = memo(function DitherThumb({ src, progress, className = 'w-[96px]' }: { src: string | null; progress?: number | null; className?: string }) {
+  const p = progress == null ? 100 : Math.max(0, Math.min(100, progress))
+  return (
+    <div className={`relative aspect-video shrink-0 overflow-hidden rounded-lg bg-[var(--fill)] ${className}`}>
+      {src && (
+        <>
+          {p < 100 && <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" style={{ filter: 'url(#fenec-dither)' }} />}
+          <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover transition-[clip-path] duration-300 ease-linear" style={{ clipPath: `inset(0 ${100 - p}% 0 0)` }} />
+          {p > 0 && p < 100 && <span className="absolute inset-y-0 w-px bg-white/90 shadow-[0_0_8px_2px_rgba(255,179,107,.8)]" style={{ left: `${p}%` }} />}
+        </>
+      )}
     </div>
   )
 })
