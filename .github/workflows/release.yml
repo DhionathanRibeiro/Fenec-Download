@@ -53,10 +53,19 @@ jobs:
           path: artifacts
           merge-multiple: true
       - run: ls -la artifacts
+      # A tag vem do push (v1.0.1) ou, quando disparado à mão pelo botão "Run workflow",
+      # da versão do package.json (a release cria a tag).
+      - name: Versão
+        id: v
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"; fi
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
-          name: Fenec Download ${{ github.ref_name }}
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Fenec Download ${{ steps.v.outputs.tag }}
           body_path: .github/release-notes.md
           draft: false
           prerelease: false
