@@ -1,7 +1,8 @@
 name: Release
 
-# Publica instaladores ao enviar uma tag de versão (ex.: v1.0.1).
-# O app instalado verifica estas releases e se atualiza sozinho.
+# Publica os instaladores ao enviar uma tag de versão (ex.: v1.0.1).
+# Cada sistema gera os seus instaladores; no fim, um único job cria a release com todos eles.
+# O app instalado lê estas releases (latest*.yml) e se atualiza sozinho.
 on:
   push:
     tags: ['v*']
@@ -25,7 +26,38 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:ui
-      - name: Gerar e publicar instaladores
-        run: npx electron-builder --publish always
+      - name: Gerar instaladores
+        run: npx electron-builder --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Sem certificado de assinatura: não procurar um no macOS.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fenec-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.blockmap
+            dist/latest*.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - run: ls -la artifacts
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Fenec Download ${{ github.ref_name }}
+          body_path: .github/release-notes.md
+          draft: false
+          prerelease: false
+          files: artifacts/*

@@ -96,5 +96,6 @@
       "icon": "build/icon.png",
       "artifactName": "Fenec-Download-${version}.${ext}"
     }
-  }
+  },
+  "desktopName": "fenec-download.desktop"
 }
